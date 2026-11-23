@@ -37,7 +37,8 @@ try {
     $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
     $programs = @('MappedContentCheckpointTests','FragmentedMediaCheckpointTests',
         'FragmentedMediaSessionCheckpointTests','FragmentedMediaRecoveryTests',
-        'FragmentedMediaUnitRecoveryTests','FragmentedAacRecoveryTests','HevcRecoveryTests','Fmp4RecoveryTests')
+        'FragmentedMediaUnitRecoveryTests','FragmentedAacRecoveryTests','HevcRecoveryTests','Fmp4RecoveryTests',
+        'MediaDeterminismTests')
     $extraImages = @((Join-Path $fmp4 'image.dd')) + @(
         Get-ChildItem -LiteralPath $units,$aac,$hevc -File -Filter '*.dd' | Sort-Object FullName | Select-Object -ExpandProperty FullName
     )

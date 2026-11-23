@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -12,8 +12,58 @@ using UsbRecovery;
 // Only opens manifest-listed regular files. Never enumerates drives.
 public static class MediaBenchmark
 {
+    const int BudgetMilliseconds = 5 * 60 * 1000;
     static string Hash(string path){return RecoveryCore.HashFile(path,CancellationToken.None,(a,b)=>{});}
     static readonly JavaScriptSerializer Json=new JavaScriptSerializer{MaxJsonLength=32*1024*1024};
+
+    // A case is only complete when every recorded engine stage completed. Before
+    // this verdict existed, a run whose media stage failed was still reported as
+    // "completed" with no candidates, which reads like a product miss.
+    class StageSummary
+    {
+        public List<object> Rows = new List<object>();
+        public bool AllComplete = true;
+
+        public static StageSummary Read(string runDirectory)
+        {
+            var summary = new StageSummary();
+            string path = Path.Combine(runDirectory, "scan-stages.json");
+            if (!File.Exists(path))
+            {
+                summary.AllComplete = false;
+                summary.Rows.Add(new { method = "unknown", status = "missing_evidence", reason = "scan-stages.json was not written" });
+                return summary;
+            }
+            var document = Json.Deserialize<Dictionary<string, object>>(File.ReadAllText(path));
+            object raw;
+            if (document == null || !document.TryGetValue("stages", out raw) || raw == null)
+            {
+                summary.AllComplete = false;
+                summary.Rows.Add(new { method = "unknown", status = "missing_evidence", reason = "scan-stages.json has no stages" });
+                return summary;
+            }
+            foreach (Dictionary<string, object> row in (IEnumerable)raw)
+            {
+                string method = Convert.ToString(row.ContainsKey("method") ? row["method"] : "");
+                string status = Convert.ToString(row.ContainsKey("status") ? row["status"] : "");
+                string reason = Convert.ToString(row.ContainsKey("reason") ? row["reason"] :
+                    row.ContainsKey("message") ? row["message"] : "");
+                summary.Rows.Add(new { method = method, status = status, reason = reason });
+                if (status != "complete" && status != "reused") summary.AllComplete = false;
+            }
+            return summary;
+        }
+    }
+
+    static string OptionsHash(object options)
+    {
+        using (var hash = System.Security.Cryptography.SHA256.Create())
+        {
+            byte[] digest = hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(Json.Serialize(options)));
+            return BitConverter.ToString(digest).Replace("-", "").ToLowerInvariant();
+        }
+    }
+
     public static int Main(string[] args)
     {
         try{
@@ -51,18 +101,22 @@ public static class MediaBenchmark
                         if (field != null && field.FieldType == typeof(bool)) field.SetValue(options, true);
                     }
                 }
-                var clock=Stopwatch.StartNew();string failure=null;var candidates=new List<object>();
+                var clock=Stopwatch.StartNew();string failure=null;var candidates=new List<object>();StageSummary stages=new StageSummary();
                 try{
-                    using(var cancel=new CancellationTokenSource(TimeSpan.FromMinutes(5)))RecoveryPipeline.Run(image,run,options,cancel.Token,s=>{},baseline);
+                    using(var cancel=new CancellationTokenSource(TimeSpan.FromMilliseconds(BudgetMilliseconds)))RecoveryPipeline.Run(image,run,options,cancel.Token,s=>{},baseline);
                     var catalog=RecoveryCatalog.Load(run);
                     foreach(var candidate in catalog.Items){
                         string file=RecoveryCatalog.SafeFile(run,candidate.Path);
                         candidates.Add(new{path=file,sha256=Hash(file),bytes=new FileInfo(file).Length,method=candidate.Method,status=candidate.Status,category=candidate.Category,original_path=candidate.OriginalPath});
                     }
                 }catch(Exception error){failure=error.GetType().Name+": "+error.Message;}
+                stages=StageSummary.Read(run);
                 clock.Stop();string after=Hash(image);if(before!=after)throw new IOException("Recovery modified corpus image");
-                results.Add(new{name=name,image=(string)item["image"],image_sha256=before,source_unchanged=true,elapsed_ms=clock.ElapsedMilliseconds,status=failure==null?"completed":"failed",error=failure,configuration=options,files=candidates});
-                Console.WriteLine(name+": "+(failure??("completed, candidates="+candidates.Count)));
+                string verdict=failure!=null?"failed":(stages.AllComplete?"completed":"incomplete");
+                if(verdict=="incomplete")Console.Error.WriteLine(name+": incomplete — an engine stage did not complete; see stages in run.json");
+                var stateDirectories=Directory.Exists(run)?Directory.GetDirectories(run,"*.state").Select(Path.GetFileName).OrderBy(x=>x,StringComparer.Ordinal).ToArray():new string[0];
+                results.Add(new{name=name,image=(string)item["image"],image_sha256=before,source_unchanged=true,elapsed_ms=clock.ElapsedMilliseconds,status=failure==null?"completed":"failed",verdict=verdict,error=failure,configuration=options,options_sha256=OptionsHash(options),budget_ms=BudgetMilliseconds,stages=stages.Rows,stage_state_directories=stateDirectories,files=candidates});
+                Console.WriteLine(name+": "+(failure??("verdict="+verdict+", candidates="+candidates.Count)));
             }
             if(results.Count==0)throw new IOException("No selected corpus case");
             string manifestAfter=Hash(manifestPath),applicationAfter=Hash(typeof(RecoveryCore).Assembly.Location);
@@ -72,7 +126,7 @@ public static class MediaBenchmark
             if(applicationBefore!=applicationAfter||helperBefore!=helperAfter)throw new IOException("Runtime changed during benchmark");
             if(carverBefore!=carverAfter)throw new IOException("Signature carver changed during benchmark");
             File.WriteAllText(Path.Combine(output,"run.json"),Json.Serialize(new{
-                schema=1,label=args[2],tool="Recovery",edition="source build",
+                schema=2,label=args[2],tool="Recovery",edition="source build",
                 application_sha256=applicationAfter,application_sha256_before=applicationBefore,application_sha256_after=applicationAfter,
                 helper_sha256=helperAfter,helper_sha256_before=helperBefore,helper_sha256_after=helperAfter,
                 carver_sha256_before=carverBefore,carver_sha256_after=carverAfter,
