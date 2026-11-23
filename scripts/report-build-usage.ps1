@@ -5,7 +5,12 @@
 # removed automatically (release packages, frozen evidence, native toolchains,
 # audits and benchmark comparisons).
 param(
-    [string]$BuildRoot
+    [string]$BuildRoot,
+    # Exact top-level entry names to remove. Never a wildcard. Without -Apply the
+    # names are only validated and printed.
+    [string[]]$Remove,
+    [switch]$Apply,
+    [int]$OlderThanDays = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,7 +42,8 @@ function Classify([string]$name) {
 }
 
 $rows = @()
-foreach ($entry in Get-ChildItem -LiteralPath $BuildRoot -Force -Directory) {
+if (-not $Remove) {
+    foreach ($entry in Get-ChildItem -LiteralPath $BuildRoot -Force -Directory) {
     $files = Get-ChildItem -LiteralPath $entry.FullName -Recurse -File -Force -ErrorAction SilentlyContinue
     $sum = ($files | Measure-Object -Property Length -Sum)
     $latest = ($files | Sort-Object LastWriteTime -Descending | Select-Object -First 1)
@@ -47,6 +53,7 @@ foreach ($entry in Get-ChildItem -LiteralPath $BuildRoot -Force -Directory) {
         Files = $sum.Count
         LastWrite = if ($latest) { $latest.LastWriteTime.ToString('yyyy-MM-dd HH:mm') } else { '' }
         Name = $entry.Name
+    }
     }
 }
 
@@ -67,4 +74,51 @@ foreach ($class in 'keep', 'regenerable', 'review') {
 $receipt = Join-Path $BuildRoot ('build-usage-' + (Get-Date).ToString('yyyyMMdd-HHmmss') + '.json')
 $rows | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath $receipt -Encoding UTF8
 Write-Output ('Receipt: ' + $receipt)
-Write-Output 'No files were deleted.'
+
+if (-not $Remove) {
+    Write-Output 'No files were deleted.'
+    return
+}
+
+# Explicit allowlist mode. Every name must exist, must not belong to the keep
+# class, and must be older than the requested age. A receipt is written before
+# anything is removed; nothing is deleted without -Apply.
+$plan = @()
+foreach ($name in $Remove) {
+    if ($name -match '[\*\?\[\]]') { throw "Wildcards are not allowed: $name" }
+    if ($name -match '[\\/:]') { throw "Only a top-level entry name is allowed: $name" }
+    $entry = Get-Item -LiteralPath (Join-Path $BuildRoot $name) -ErrorAction SilentlyContinue
+    if (-not $entry) { throw "Entry not found: $name" }
+    $class = Classify $name
+    if ($class -eq 'keep') { throw "Refusing to remove keep-forever entry: $name" }
+    if ($OlderThanDays -gt 0) {
+        $latest = (Get-ChildItem -LiteralPath $entry.FullName -Recurse -File -Force -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1)
+        $stamp = if ($latest) { $latest.LastWriteTime } else { $entry.LastWriteTime }
+        if ($stamp -gt (Get-Date).AddDays(-$OlderThanDays)) { throw "Entry is newer than $OlderThanDays days: $name" }
+    }
+    $files = Get-ChildItem -LiteralPath $entry.FullName -Recurse -File -Force -ErrorAction SilentlyContinue
+    $plan += [pscustomobject]@{
+        Name = $name
+        Class = $class
+        GB = [math]::Round((($files | Measure-Object -Property Length -Sum).Sum) / 1GB, 2)
+        Files = ($files | Measure-Object).Count
+    }
+}
+
+$plan | Format-Table -AutoSize | Out-String -Width 120 | Write-Output
+if (-not $Apply) {
+    Write-Output 'Dry run: nothing was deleted. Re-run with -Apply to remove exactly these entries.'
+    return
+}
+
+$cleanupReceiptDir = Join-Path $BuildRoot 'cleanup-receipts'
+New-Item -ItemType Directory -Path $cleanupReceiptDir -Force | Out-Null
+$cleanupReceipt = Join-Path $cleanupReceiptDir ((Get-Date).ToString('yyyyMMdd-HHmmss') + '.json')
+@{ schema = 1; requested = $Remove; older_than_days = $OlderThanDays; plan = $plan; utc = (Get-Date).ToString('o') } |
+    ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $cleanupReceipt -Encoding UTF8
+foreach ($item in $plan) {
+    Remove-Item -LiteralPath (Join-Path $BuildRoot $item.Name) -Recurse -Force
+    Write-Output ('Removed: ' + $item.Name)
+}
+Write-Output ('Receipt: ' + $cleanupReceipt)
