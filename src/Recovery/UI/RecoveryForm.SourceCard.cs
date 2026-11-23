@@ -33,7 +33,9 @@ namespace UsbRecovery
             resume.Tag = "primary";
             resume.AccessibleDescription = "Открыть существующий образ диска для анализа";
             alternatives.Controls.Add(resume, 0, 0);
-            sourceHelp.Text = "Подключи флешку или выбери образ.";
+            sourceHelp.Text = Elevation.IsElevated
+                ? "Подключи флешку или выбери образ."
+                : "Не администратор: образ и сохранённые файлы доступны, для физической флешки и PhotoRec потребуется перезапуск с правами.";
             sourceHelp.AutoEllipsis = true;
             sourceHelp.Dock = DockStyle.Fill;
             sourceHelp.TextAlign = ContentAlignment.MiddleLeft;
@@ -48,9 +50,7 @@ namespace UsbRecovery
 
         private static bool HasDeviceAccess()
         {
-            using (var identity = System.Security.Principal.WindowsIdentity.GetCurrent())
-                return new System.Security.Principal.WindowsPrincipal(identity)
-                    .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+            return Elevation.CanReadPhysicalDisks;
         }
 
         private void OfferElevatedWindow()

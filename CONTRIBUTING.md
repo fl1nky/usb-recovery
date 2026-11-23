@@ -26,6 +26,29 @@ $env:__COMPAT_LAYER = 'RunAsInvoker'
 .\tests\run_test.ps1 PhotoRecRunnerTests
 ```
 
+### Checkpoint suites
+
+The checkpoint suites take a work directory and a generated fixture directory. `run_test.ps1` creates those fixtures itself with `.build\engine-env\Scripts\python.exe`, so the local command matches the CI harness:
+
+```powershell
+.\tests\run_test.ps1 FatCheckpointTests
+.\tests\run_test.ps1 ArchiveCheckpointTests
+.\tests\run_test.ps1 FragmentedZipCheckpointTests
+.\tests\run_test.ps1 NtfsRecordCheckpointTests
+.\tests\run_test.ps1 RecoverySignatureContractTests
+```
+
+Fixtures are written under `.build\local-checkpoints\<Suite>` and regenerated on every run. `RecoverySignatureContractTests` guards the internal signatures these suites reach through reflection; if a product signature changes, it fails with the expected and the actual parameter list.
+
+### Privileges
+
+The application manifest requests `asInvoker`: the program never raises UAC by itself. Image and recovered-file analysis runs at the normal privilege level. Two paths need an administrator:
+
+- reading a physical drive (`\\.\PhysicalDriveN`), and
+- the PhotoRec content search.
+
+Without elevation these methods are recorded as `skipped_requires_admin` in `scan-stages.json` and in the session, and the UI says so before the run; the rest of the scan continues. Start the program from an elevated prompt (or accept the offered elevated window) to use them.
+
 ## Submit a change
 
 Describe the input that used to fail and how someone can reproduce the result. For recovery changes, include the expected file contents or SHA256 and the result of an interrupted run. Use a small generated image or a redistributable fixture. Keep personal data, recovered files and generated builds out of Git.

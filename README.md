@@ -2,6 +2,8 @@
 
 **[Download the Windows x64 ZIP](https://github.com/fl1nky/usb-recovery/releases/latest/download/USB-Recovery-Windows-x64.zip)** · Extract the entire archive, then open `USB-Recovery.exe`.
 
+The program runs at your normal privilege level and never raises a UAC prompt by itself. Image and recovered-file analysis work as-is. Reading a physical drive and the PhotoRec content search need an administrator: start the program from an elevated prompt (or accept the offered elevated window), otherwise those two methods are reported as `skipped_requires_admin` and the rest of the scan continues.
+
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](LICENSE)
 [![Zero Telemetry](https://img.shields.io/badge/Telemetry-0%25%20Air--Gapped-success.svg)](README.md)
 [![Forensic Grade](https://img.shields.io/badge/Forensic-Chain%20of%20Custody-orange.svg)](README.md)

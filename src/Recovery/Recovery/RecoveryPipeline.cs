@@ -79,7 +79,7 @@ namespace UsbRecovery
                 throw new IOException("Неполная копия .partial не подходит для поиска.");
             var bootCandidates = new List<BootCandidate>();
             var stages = new List<object>();
-            int completed = 0, reused = 0;
+            int completed = 0, reused = 0, skippedForPrivileges = 0;
             bool warnings = false;
             RecoverySession session = null;
             string currentKey = "verify", currentTitle = "Проверка образа";
@@ -384,6 +384,17 @@ namespace UsbRecovery
                             currentKey = method.Key;
                             currentTitle = method.Name;
                             resumingCheckpoint = false;
+                            if (Elevation.RequiredFor(method.Key) && !Elevation.IsElevated)
+                            {
+                                string explanation = Elevation.Explain(method.Key);
+                                session.TryFail(method.Key, "skipped_requires_admin", explanation);
+                                warnings = true;
+                                skippedForPrivileges++;
+                                observe("incomplete", 0, 0, -1);
+                                stages.Add(new { method = method.Name, status = "skipped_requires_admin", reason = explanation });
+                                progress(method.Name + ": " + explanation);
+                                continue;
+                            }
                             observe("running", 0, 0, -1);
                             var prior = session.Completed(method.Key);
                             if (prior != null)
@@ -489,7 +500,7 @@ namespace UsbRecovery
                         }
 
                         cancel.ThrowIfCancellationRequested();
-                        if (completed == 0)
+                        if (completed == 0 && skippedForPrivileges == 0)
                             throw new IOException("Ни один способ поиска не завершился. Посмотри scan-stages.json и журналы в папке результатов.");
                         currentKey = "catalog";
                         currentTitle = "Проверка найденных файлов";
