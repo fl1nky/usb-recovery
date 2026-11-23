@@ -1,4 +1,4 @@
-﻿param(
+param(
     [Parameter(Mandatory=$true)]
     [string]$TestName,
     [string[]]$TestArguments
@@ -37,7 +37,10 @@ $refs = @(
 $srcFiles = @(Get-ChildItem -LiteralPath "$repo\src" -Recurse -File -Filter '*.cs' | Select-Object -ExpandProperty FullName)
 
 $extraSources = @()
-if ($TestName -in @('LongPathRecoveryTests', 'ContentQualityTests', 'DeepRecoveryTests', 'ModernRecoveryTests')) {
+# Shared typed-reflection helper. Suites that inspect internal product
+# signatures need it in the same compilation unit.
+$extraSources += (Join-Path $repo "tests\TestReflection.cs")
+if ($TestName -in @('LongPathRecoveryTests', 'ContentQualityTests', 'DeepRecoveryTests', 'ModernRecoveryTests', 'FatCheckpointTests')) {
     $extraSources += (Join-Path $repo "tests\FilesystemRecoveryTests.cs")
 }
 if ($TestName -eq 'ArchiveTextProtocolAuditTests') {
@@ -73,6 +76,28 @@ if ($LASTEXITCODE -ne 0) {
 Copy-Item (Join-Path $repo "src\Recovery\app.config") "$exe.config" -Force
 
 $runArgs = @($repo)
+# Checkpoint suites take (root, fixtures). Generate the same fixtures the CI
+# harness makes, so a local run matches CI instead of failing on missing
+# arguments. The directory is owned by this runner and regenerated each time.
+$fixtureBuilders = @{
+    'FatCheckpointTests'           = 'build_fat_checkpoint_fixtures.py'
+    'ArchiveCheckpointTests'       = 'build_archive_checkpoint_fixtures.py'
+    'FragmentedZipCheckpointTests' = 'build_fragmented_zip_checkpoint_fixtures.py'
+    'NtfsRecordCheckpointTests'    = 'build_ntfs_record_checkpoint_fixtures.py'
+    'MetadataRescueTests'          = 'build_ntfs_record_checkpoint_fixtures.py'
+}
+if ($fixtureBuilders.ContainsKey($TestName)) {
+    $fixturePython = Join-Path $repo '.build\engine-env\Scripts\python.exe'
+    if (-not (Test-Path -LiteralPath $fixturePython)) {
+        throw "Fixture generation for $TestName needs $fixturePython"
+    }
+    $fixtureDirectory = Join-Path $repo ('.build\local-checkpoints\' + $TestName)
+    if (Test-Path -LiteralPath $fixtureDirectory) { Remove-Item -LiteralPath $fixtureDirectory -Recurse -Force }
+    Write-Host "Generating fixtures for $TestName..."
+    & $fixturePython (Join-Path $repo ('tests\' + $fixtureBuilders[$TestName])) $fixtureDirectory
+    if ($LASTEXITCODE -ne 0) { throw "Fixture generation for $TestName failed with code $LASTEXITCODE" }
+    $runArgs = @($repo, $fixtureDirectory)
+}
 if ($TestName -eq 'DocumentMediaPreviewTests') {
     $runArgs += (Join-Path $repo 'tests\fixtures\document-media-preview\avc-aac.mp4')
 }
@@ -101,7 +126,11 @@ if ($TestName -eq 'FragmentedZipRecoveryTests') {
     $runArgs = @(Join-Path $repo '.build\fragmented-zip-inputs-current')
 }
 
-if ($PSBoundParameters.ContainsKey('TestArguments')) { $runArgs = $TestArguments }
+if ($PSBoundParameters.ContainsKey('TestArguments')) {
+    # `powershell -File` passes "a","b" as the single string "a,b", so split it.
+    $runArgs = @()
+    foreach ($entry in $TestArguments) { $runArgs += @($entry -split ',') }
+}
 
 Write-Host "Running $TestName..."
 try {

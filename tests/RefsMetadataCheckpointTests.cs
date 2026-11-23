@@ -50,7 +50,8 @@ public static class RefsMetadataCheckpointTests
         Type list = typeof(List<>).MakeGenericType(row),action = typeof(Action<>).MakeGenericType(list);
         var method = typeof(RefsMetadataCheckpointTests).GetMethod("Collect",BindingFlags.NonPublic|BindingFlags.Static).MakeGenericMethod(row);
         Delegate collect = Delegate.CreateDelegate(action,method);
-        try { typeof(RefsRecovery).GetMethods(Private).Single(x => x.Name == "TraverseBTree" && x.GetParameters().Length == 7)
+        try { TestReflection.Method(typeof(RefsRecovery), "TraverseBTree", new List<Type> {
+                c.GetType(), geometry.GetType(), reference.GetType(), typeof(HashSet<ulong>), typeof(int), collect.GetType(), typeof(bool) })
             .Invoke(null,new object[] { c,geometry,reference,visited,0,collect,physical }); }
         catch (TargetInvocationException error) { throw error.InnerException; }
     }

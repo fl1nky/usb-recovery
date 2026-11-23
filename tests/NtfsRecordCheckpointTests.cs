@@ -130,7 +130,9 @@ public static class NtfsRecordCheckpointTests
         type.GetField("Settings").SetValue(context, Json.Serialize(new { unknownAllocation = false, discovered = (object)null }));
         type.GetField("Commit").SetValue(context, new Action<RecoveryMethodCheckpoint>(value =>
         { session.CaptureMethodCheckpoint("ntfs-records", value); boundary(value); }));
-        var method = typeof(MetadataRescue).GetMethods(BindingFlags.Static | BindingFlags.NonPublic).Single(m => m.Name == "Recover" && m.GetParameters().Length == 7);
+        var method = TestReflection.Method(typeof(MetadataRescue), "Recover",
+            typeof(string), typeof(string), typeof(CancellationToken), typeof(Action<string>),
+            typeof(IList<BootCandidate>), typeof(bool), type);
         try { method.Invoke(null, new object[] { image, root, CancellationToken.None, new Action<string>(m => { }), null, false, context }); }
         catch (TargetInvocationException error) { throw error.InnerException; }
     }

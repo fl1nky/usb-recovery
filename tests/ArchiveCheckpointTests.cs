@@ -199,8 +199,8 @@ public static class ArchiveCheckpointTests
         bool failed = false;
         try
         {
-            var entry = typeof(ArchiveSalvage).GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
-                .Single(x => x.Name == "Recover" && x.GetParameters().Length == 5);
+            var entry = TestReflection.Method(typeof(ArchiveSalvage), "Recover",
+                typeof(string), typeof(string), typeof(CancellationToken), typeof(Action<long, long>), contextType);
             entry.Invoke(null, new object[] { source, root, CancellationToken.None, (Action<long, long>)((a, b) => { }), context });
         }
         catch (TargetInvocationException error) { if (!(error.InnerException is IOException)) throw; failed = true; }

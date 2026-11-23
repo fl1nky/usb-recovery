@@ -42,7 +42,7 @@ try {
     if ($NativeImage -and $NativeOracle) { $programs += 'RefsNativeEngineTests' }
     foreach ($name in $programs) {
         $exe = Join-Path $evidence ('app/' + $name + '-RefsCI.exe')
-        & $compiler /nologo /target:exe /platform:x64 /optimize+ /warnaserror+ /codepage:65001 ("/win32manifest:" + $manifest) /reference:System.Web.Extensions.dll ("/reference:" + $app) ("/out:" + $exe) (Join-Path $project ('tests/' + $name + '.cs')) (Join-Path $project 'tests/FrameworkTarget.cs')
+        & $compiler /nologo /target:exe /platform:x64 /optimize+ /warnaserror+ /codepage:65001 ("/win32manifest:" + $manifest) /reference:System.Web.Extensions.dll ("/reference:" + $app) ("/out:" + $exe) (Join-Path $project ('tests/' + $name + '.cs')) (Join-Path $project 'tests/FrameworkTarget.cs') (Join-Path $project 'tests/TestReflection.cs')
         if ($LASTEXITCODE -ne 0) { throw ('Compilation failed: ' + $name) }
         Copy-Item -LiteralPath ($app + '.config') -Destination ($exe + '.config')
         $arguments = @($project, $fixtures)

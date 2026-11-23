@@ -74,7 +74,7 @@ try{
   foreach($taskName in 'ExtraPhotoTests','PartitionCheckpointTests','RangeCarverCheckpointTests','ArchiveCheckpointTests','ArchiveSalvageTests','ArchiveIoFailureTests','FragmentedZipCheckpointTests','FragmentedZipRecoveryTests','UserSignatureRecoveryTests','ContainerCarverCompatibilityTests','RecoveryContinuityTests','RecoveryRestartTests','ResumableCaptureTests','CaptureProvenanceTests','FilesystemRecoveryTests','FatCheckpointTests','Ext4DirectoryEvidenceTests','MetadataRescueTests','NtfsRecordCheckpointTests','NtfsRecordReadBudgetTests','SessionInventoryTests'){
    $taskStage=$taskName
    $taskExe=Join-Path $taskAppDirectory ($taskName+'-Flash.exe')
-   $taskTestSources=@((Join-Path $taskLayout.Tests ($taskName+'.cs')),(Join-Path $taskLayout.Tests 'FrameworkTarget.cs'))
+   $taskTestSources=@((Join-Path $taskLayout.Tests ($taskName+'.cs')),(Join-Path $taskLayout.Tests 'FrameworkTarget.cs'),(Join-Path $taskLayout.Tests 'TestReflection.cs'))
    $taskCompilerOptions=@()
    if($taskName-eq'FatCheckpointTests'){
     $taskTestSources+=(Join-Path $taskLayout.Tests 'FilesystemRecoveryTests.cs')

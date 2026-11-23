@@ -128,9 +128,11 @@ public static class FatCheckpointTests
     }
     static void Invoke(string image, string root, object context)
     {
-        var recover = typeof(FilesystemRecovery).GetMethod("Recover", BindingFlags.NonPublic | BindingFlags.Static);
-        recover.Invoke(null, new object[] { image, root, CancellationToken.None,
-            (Action<string>)(m => { }), null, false, false, context, false });
+        TestReflection.Method(typeof(FilesystemRecovery), "Recover",
+                typeof(string), typeof(string), typeof(CancellationToken), typeof(Action<string>),
+                typeof(IList<BootCandidate>), typeof(bool), typeof(bool), context.GetType(), typeof(bool))
+            .Invoke(null, new object[] { image, root, CancellationToken.None,
+                (Action<string>)(m => { }), null, false, false, context, false });
     }
     static void FailedIo(bool publication, bool deleteScratch)
     {

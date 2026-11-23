@@ -196,8 +196,8 @@ public static class FragmentedZipCheckpointTests
         bool failed = false;
         try
         {
-            typeof(FragmentedZipRecovery).GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
-                .Single(x => x.Name == "Recover" && x.GetParameters().Length == 5)
+            TestReflection.Method(typeof(FragmentedZipRecovery), "Recover",
+                    typeof(string), typeof(string), typeof(CancellationToken), typeof(Action<long, long>), type)
                 .Invoke(null, new object[] { image, root, CancellationToken.None, (Action<long, long>)((a, b) => { }), context });
         }
         catch (TargetInvocationException error) { if (!(error.InnerException is IOException)) throw; failed = true; }
@@ -260,8 +260,8 @@ public static class FragmentedZipCheckpointTests
         type.GetField("Commit").SetValue(context, commit);
         try
         {
-            typeof(FragmentedZipRecovery).GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
-                .Single(x => x.Name == "Recover" && x.GetParameters().Length == 5)
+            TestReflection.Method(typeof(FragmentedZipRecovery), "Recover",
+                    typeof(string), typeof(string), typeof(CancellationToken), typeof(Action<long, long>), type)
                 .Invoke(null, new object[] { image, root, CancellationToken.None, (Action<long, long>)((a, b) => { }), context });
         }
         catch (TargetInvocationException error) { if (!(error.InnerException is IOException) || !injected) throw; }
@@ -356,8 +356,8 @@ public static class FragmentedZipCheckpointTests
         bool failed = false;
         try
         {
-            typeof(FragmentedZipRecovery).GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
-                .Single(x => x.Name == "Recover" && x.GetParameters().Length == 5)
+            TestReflection.Method(typeof(FragmentedZipRecovery), "Recover",
+                    typeof(string), typeof(string), typeof(CancellationToken), typeof(Action<long, long>), type)
                 .Invoke(null, new object[] { image, root, CancellationToken.None, (Action<long, long>)((a, b) => { }), context });
         }
         catch (TargetInvocationException error) { if (!(error.InnerException is IOException)) throw; failed = true; }
