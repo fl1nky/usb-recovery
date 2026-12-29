@@ -8,7 +8,9 @@ This is structural evidence, not a checksum or proof of original ownership.
 
 Only minimum-jump paths between maximal physically contiguous valid islands are
 considered. A new island may begin at a surviving restart boundary or on a
-512-byte source boundary. Different minimum-jump payloads are ambiguous.
+512-byte source boundary. For baseline restart islands the sector grid may also
+be displaced by the SOI's position modulo 512. Different minimum-jump payloads
+are ambiguous.
 Nonrestart baseline also has a bounded one/two-gap sector hypothesis; different
 valid results remain unknown-original witnesses, never a selected original.
 """
@@ -380,12 +382,24 @@ def overlap(parts, at, length):
 def restart_paths(assembler, frame, markers):
     positions = [at for at, _, _ in markers]
     cache, decoded, states = {}, 0, 0
-    candidate_starts = set(frame["scan"] for _ in range(1))
-    for n, (at, end, marker) in enumerate(markers):
+    candidate_starts = {frame["scan"]}
+    # A sliced image may retain the medium's 512-byte spacing without its
+    # origin. Infer one extra grid from this SOI; keep the physical grid for
+    # embedded headers. Search both together so conflicting bytes remain ambiguous.
+    phase = frame["prefix"][0] % 512
+    phases = (0, phase) if phase else (0,)
+    next_unvisited = 0
+    for at, end, marker in markers:
         if marker != 0xd9:
             candidate_starts.add(end)
-        previous = max(0, at - MAX_INTERVAL)
-        candidate_starts.update(range((previous + 511) // 512 * 512, at, 512))
+        # interval() uses the *first* marker at/after a candidate. Earlier
+        # grid points were already considered for that marker and cannot pass
+        # across it. Each grid point is enumerated at most once per head.
+        low = max(next_unvisited, at - MAX_INTERVAL)
+        for origin in phases:
+            first = low + (origin - low) % 512
+            candidate_starts.update(range(first, at, 512))
+        next_unvisited = at + 1
         if len(candidate_starts) > MAX_STARTS:
             assembler.skipped["jpeg_start_limit"] += 1
             return []
@@ -1586,7 +1600,7 @@ def recover_jpegs(assembler):
                 if len(recipe) < 2:
                     continue
                 yield (recipe, "jpeg_restart_structural_candidate",
-                       "Baseline Huffman MCU counts, RST sequence, padding and JPEG decoding agree for a unique minimum-jump island path. This is structural evidence only; payload ownership, original integrity and deletion are not authenticated. New islands start at known restart or 512-byte boundaries.")
+                       "Baseline Huffman MCU counts, RST sequence, padding and JPEG decoding agree for a single byte result among the minimum-jump paths searched. The reported extents are one source mapping; physical ownership, original integrity and deletion are not authenticated. New islands start at known restart boundaries or on a 512-byte grid relative to the image or JPEG header.")
         except InvalidJpeg as error:
             assembler.skipped[str(error)] += 1
             if str(error) == "jpeg_stream_entropy_search_incomplete":

@@ -391,6 +391,10 @@ namespace UsbRecovery
             uint currentTrunk = dbHeader.FirstFreelistTrunkPage;
             HashSet<uint> visitedTrunks = new HashSet<uint>();
             byte[] pageBuf = new byte[dbHeader.PageSize];
+            // The trunk must remain intact while reading its leaf pointers. All leaves
+            // can share the second buffer: the carver copies any returned column bytes.
+            byte[] leafBuf = null;
+            long availablePages = stream.Length / dbHeader.PageSize;
 
             int maxLeavesPerTrunk = (dbHeader.PageSize - 8) / 4;
 
@@ -423,7 +427,7 @@ namespace UsbRecovery
                 for (int i = 0; i < (int)leafCount; i++)
                 {
                     uint leafPage = ReadUInt32BE(pageBuf, 8 + i * 4);
-                    if (leafPage == 0) continue;
+                    if (leafPage == 0 || leafPage > availablePages) continue;
                     if (dbHeader.PageCount > 0 && leafPage > dbHeader.PageCount) continue;
 
                     if (freelistPages.Add(leafPage))
@@ -431,7 +435,7 @@ namespace UsbRecovery
                         long leafOffset = (long)(leafPage - 1) * dbHeader.PageSize;
                         if (leafOffset + dbHeader.PageSize <= stream.Length)
                         {
-                            byte[] leafBuf = new byte[dbHeader.PageSize];
+                            if (leafBuf == null) leafBuf = new byte[dbHeader.PageSize];
                             stream.Position = leafOffset;
                             if (stream.Read(leafBuf, 0, dbHeader.PageSize) == dbHeader.PageSize)
                             {
@@ -679,47 +683,39 @@ namespace UsbRecovery
 
             if (buffer == null || offset < 0 || maxBytes <= 0 || offset >= buffer.Length) return false;
 
+            // The logical record may be shorter than the page; the page may
+            // also be shorter than the caller's claimed extent.
+            maxBytes = Math.Min(maxBytes, buffer.Length - offset);
             long hLen;
             int hvLen = ReadVarint(buffer, offset, out hLen);
             if (hvLen <= 0 || hLen < hvLen || hLen > maxBytes) return false;
 
             int hSize = (int)hLen;
-            List<long> serialTypes = new List<long>();
-            int cursor = hvLen;
-
+            // Validate before allocating. Heuristic scans try many offsets that
+            // are not records; an oversized header must not build a serial-type list.
+            int columnCount = 0, totalDataLen = 0, cursor = hvLen;
             while (cursor < hSize)
             {
+                if (columnCount == 300) return false;
                 long st;
                 int stLen = ReadVarint(buffer, offset + cursor, out st);
-                if (stLen <= 0) return false;
-                if (st == 10 || st == 11) return false;
-
-                int colDataLen;
-                if (!GetSerialTypeContentLength(st, out colDataLen)) return false;
-
-                serialTypes.Add(st);
+                if (stLen <= 0 || stLen > hSize - cursor) return false;
+                int dLen;
+                if (!GetSerialTypeContentLength(st, out dLen) || dLen > maxBytes - hSize - totalDataLen)
+                    return false;
+                columnCount++;
+                totalDataLen += dLen;
                 cursor += stLen;
             }
+            if (columnCount == 0) return false;
 
-            if (cursor != hSize) return false;
-            if (serialTypes.Count == 0 || serialTypes.Count > 300) return false;
-
-            int totalDataLen = 0;
-            for (int i = 0; i < serialTypes.Count; i++)
-            {
-                int dLen;
-                GetSerialTypeContentLength(serialTypes[i], out dLen);
-                totalDataLen += dLen;
-            }
-
-            if (hSize + totalDataLen > maxBytes) return false;
-
-            columns = new List<SqliteColumnValue>(serialTypes.Count);
+            columns = new List<SqliteColumnValue>(columnCount);
             int dataCursor = offset + hSize;
-
-            for (int i = 0; i < serialTypes.Count; i++)
+            cursor = hvLen;
+            for (int i = 0; i < columnCount; i++)
             {
-                long st = serialTypes[i];
+                long st;
+                cursor += ReadVarint(buffer, offset + cursor, out st);
                 int dLen;
                 GetSerialTypeContentLength(st, out dLen);
 

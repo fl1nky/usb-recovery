@@ -1,0 +1,1121 @@
+{
+  "scope": "Two exploratory warm-cache x64 Win32 CLR ScanStream series. Same input and scanners, each series rotates backend order across seven fresh-worker measurements; not a device/recovery benchmark.",
+  "system": {
+    "cpu": "Intel Core Ultra 5 225H",
+    "os_kernel": "Windows x64 10.0.26300",
+    "csc_file_version": "14.8.10001.0",
+    "build": "Framework x64 /optimize+",
+    "concurrent_development": "not a controlled idle host"
+  },
+  "sampling": "16 MiB per input, 7 runs per lane per series, regenerated files, monotonic in-worker timer, MiB=2^20. Series 2 uses the final worker/report schema; newline-only worker source change. Both exact source / fixture / DLL hashes retained.",
+  "series": [
+    {
+      "schema": 1,
+      "baseline_revision": "90b259499968b2d6f737d35041e56acbf8dfc3b1",
+      "builds": {
+        "historical": {
+          "NativeSignatureBenchmarkWorker.cs": "bb0c099c351c5c6e973eef73c592f74cbfdebd20e24acd6e83be50bb88438770",
+          "FastVectorScanner.cs": "92e72c7a7a5e7fe94ca4328b9e0b3ead91269f1be17bf6f454c29215bdfdfd4f"
+        },
+        "current": {
+          "NativeSignatureBenchmarkWorker.cs": "bb0c099c351c5c6e973eef73c592f74cbfdebd20e24acd6e83be50bb88438770",
+          "FastVectorScanner.cs": "de33e84ae46c2baaee0aeb336f5015d16607efa5de5e15b38b3b0b4067ca7ccf",
+          "NativeSignatureScanV1.cs": "40239a6307c068b22a0c270150aef9fcdf94306bd387a25521b6910b62d48d94"
+        },
+        "native_dll_sha256": "9ecd2f0f3a2fa81a36eb740c675772a063bc13b9b410e201c2be3b8ffd93b92a"
+      },
+      "native_measured": true,
+      "cases": {
+        "boundary-eof": {
+          "sha256": "b67a38742b08b43425d07edd922b74b58e8359a549c3fc2ca603b7f6dc3ebbee",
+          "input_bytes": 65549,
+          "expected_hits": 10,
+          "runs": {
+            "historical": {
+              "ordered_exact": false,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 3,
+              "missing_hits": 0,
+              "seconds": [
+                0.0009465
+              ],
+              "peak_working_set_bytes": [
+                16863232
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "managed": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002718
+              ],
+              "peak_working_set_bytes": [
+                17125376
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "missing-dll": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0003283
+              ],
+              "peak_working_set_bytes": [
+                17018880
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "native": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002209
+              ],
+              "peak_working_set_bytes": [
+                17739776
+              ],
+              "native_windows": [
+                4
+              ]
+            }
+          }
+        },
+        "short-read-3": {
+          "sha256": "ba688df21eb1753d52f62ba658717605056b671bbc430670b217e713373f5cc9",
+          "input_bytes": 21,
+          "expected_hits": 8,
+          "runs": {
+            "historical": {
+              "ordered_exact": false,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 5,
+              "seconds": [
+                0.000777
+              ],
+              "peak_working_set_bytes": [
+                16490496
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "managed": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002023
+              ],
+              "peak_working_set_bytes": [
+                16740352
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "missing-dll": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002084
+              ],
+              "peak_working_set_bytes": [
+                17014784
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "native": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002193
+              ],
+              "peak_working_set_bytes": [
+                17383424
+              ],
+              "native_windows": [
+                6
+              ]
+            }
+          }
+        },
+        "dense-cap": {
+          "sha256": "cda4dc926a5ef35fb6dd4a10d620a2a28b1c103a9e16826dd18713cfdb57ea23",
+          "input_bytes": 10000,
+          "expected_hits": 257,
+          "runs": {
+            "historical": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": false,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0008413
+              ],
+              "peak_working_set_bytes": [
+                16510976
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "managed": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": false,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002068
+              ],
+              "peak_working_set_bytes": [
+                16752640
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "missing-dll": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": false,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002004
+              ],
+              "peak_working_set_bytes": [
+                17018880
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "native": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": false,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002796
+              ],
+              "peak_working_set_bytes": [
+                17387520
+              ],
+              "native_windows": [
+                1
+              ]
+            }
+          }
+        },
+        "negative": {
+          "sha256": "e8fb68ce4d4d002dba40c0a459d96807c96ded1c2fdefae3f56f8a0c06a4fecf",
+          "input_bytes": 1024,
+          "expected_hits": 0,
+          "runs": {
+            "historical": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0003176
+              ],
+              "peak_working_set_bytes": [
+                16482304
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "managed": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002371
+              ],
+              "peak_working_set_bytes": [
+                16740352
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "missing-dll": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002189
+              ],
+              "peak_working_set_bytes": [
+                17006592
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "native": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002386
+              ],
+              "peak_working_set_bytes": [
+                17416192
+              ],
+              "native_windows": [
+                95
+              ]
+            }
+          }
+        },
+        "random": {
+          "sha256": "6e364d6c3ff466c661bc7ed65288157710e9db680c779814242b8057f751e511",
+          "input_bytes": 16777216,
+          "expected_hits": 6,
+          "runs": {
+            "historical": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0191032,
+                0.0201645,
+                0.0191626,
+                0.0194825,
+                0.0187289,
+                0.0190205,
+                0.0201948
+              ],
+              "peak_working_set_bytes": [
+                16490496,
+                16515072,
+                16490496,
+                16523264,
+                16510976,
+                16478208,
+                16515072
+              ],
+              "native_windows": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "median_mib_per_second": 834.96
+            },
+            "managed": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.025944,
+                0.0255417,
+                0.0286427,
+                0.0252661,
+                0.0312487,
+                0.0251771,
+                0.0262163
+              ],
+              "peak_working_set_bytes": [
+                16752640,
+                16756736,
+                16748544,
+                16764928,
+                16752640,
+                16777216,
+                16756736
+              ],
+              "native_windows": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "median_mib_per_second": 616.71
+            },
+            "native": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0107699,
+                0.0104643,
+                0.0096889,
+                0.0102047,
+                0.0103318,
+                0.01267,
+                0.0155715
+              ],
+              "peak_working_set_bytes": [
+                17395712,
+                17375232,
+                17391616,
+                17367040,
+                17395712,
+                17408000,
+                17436672
+              ],
+              "native_windows": [
+                258,
+                258,
+                258,
+                258,
+                258,
+                258,
+                258
+              ],
+              "median_mib_per_second": 1529.01
+            }
+          }
+        },
+        "prefix-heavy": {
+          "sha256": "fd5300acfe20d59b560c90147dc055792bbd6e89d44c33962386a9ea26efb404",
+          "input_bytes": 16777216,
+          "expected_hits": 6,
+          "runs": {
+            "historical": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.059247,
+                0.0496459,
+                0.0528853,
+                0.0520912,
+                0.0500068,
+                0.0494535,
+                0.0514806
+              ],
+              "peak_working_set_bytes": [
+                16502784,
+                16498688,
+                16556032,
+                16498688,
+                16490496,
+                16576512,
+                16535552
+              ],
+              "native_windows": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "median_mib_per_second": 310.8
+            },
+            "managed": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0636905,
+                0.0939175,
+                0.0559168,
+                0.0594634,
+                0.0651231,
+                0.0584067,
+                0.0567122
+              ],
+              "peak_working_set_bytes": [
+                16773120,
+                16793600,
+                16781312,
+                16732160,
+                16752640,
+                16756736,
+                16748544
+              ],
+              "native_windows": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "median_mib_per_second": 269.07
+            },
+            "native": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0186122,
+                0.0190999,
+                0.0194843,
+                0.0232013,
+                0.0192692,
+                0.0200239,
+                0.0190181
+              ],
+              "peak_working_set_bytes": [
+                17383424,
+                17371136,
+                17367040,
+                17391616,
+                17367040,
+                17432576,
+                17383424
+              ],
+              "native_windows": [
+                258,
+                258,
+                258,
+                258,
+                258,
+                258,
+                258
+              ],
+              "median_mib_per_second": 830.34
+            }
+          }
+        }
+      },
+      "current_gates_pass": true
+    },
+    {
+      "schema": 1,
+      "baseline_revision": "90b259499968b2d6f737d35041e56acbf8dfc3b1",
+      "builds": {
+        "historical": {
+          "NativeSignatureBenchmarkWorker.cs": "cc26117a959154b404be0ff88c0bf1b92c8fae3a368198dfd84a82add28e0b80",
+          "FastVectorScanner.cs": "92e72c7a7a5e7fe94ca4328b9e0b3ead91269f1be17bf6f454c29215bdfdfd4f"
+        },
+        "current": {
+          "NativeSignatureBenchmarkWorker.cs": "cc26117a959154b404be0ff88c0bf1b92c8fae3a368198dfd84a82add28e0b80",
+          "FastVectorScanner.cs": "de33e84ae46c2baaee0aeb336f5015d16607efa5de5e15b38b3b0b4067ca7ccf",
+          "NativeSignatureScanV1.cs": "40239a6307c068b22a0c270150aef9fcdf94306bd387a25521b6910b62d48d94"
+        },
+        "native_dll_sha256": "9ecd2f0f3a2fa81a36eb740c675772a063bc13b9b410e201c2be3b8ffd93b92a",
+        "native_sources": {
+          "signature_scan.c": "b670ee8f5fe8e677a685743a718444545aae89992aa066d7f9d2003bc72006da",
+          "signature_scan.h": "0311faedcaf14fab1684947fe6e8fcd4250c0f5fd495c03e8d3b53543b2203ca"
+        }
+      },
+      "native_requested": true,
+      "configuration": {
+        "mib": 16,
+        "timed_repeats": 7,
+        "platform": "win32",
+        "worker_arch": "x64",
+        "python": "3.14.0"
+      },
+      "cases": {
+        "boundary-eof": {
+          "sha256": "b67a38742b08b43425d07edd922b74b58e8359a549c3fc2ca603b7f6dc3ebbee",
+          "input_bytes": 65549,
+          "expected_hits": 10,
+          "runs": {
+            "historical": {
+              "ordered_exact": false,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 3,
+              "missing_hits": 0,
+              "seconds": [
+                0.0010746
+              ],
+              "peak_working_set_bytes": [
+                16912384
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "managed": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0003144
+              ],
+              "peak_working_set_bytes": [
+                17108992
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "missing-dll": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.000297
+              ],
+              "peak_working_set_bytes": [
+                16982016
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "native": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002334
+              ],
+              "peak_working_set_bytes": [
+                17747968
+              ],
+              "native_windows": [
+                4
+              ]
+            }
+          }
+        },
+        "short-read-3": {
+          "sha256": "ba688df21eb1753d52f62ba658717605056b671bbc430670b217e713373f5cc9",
+          "input_bytes": 21,
+          "expected_hits": 8,
+          "runs": {
+            "historical": {
+              "ordered_exact": false,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 5,
+              "seconds": [
+                0.0008477
+              ],
+              "peak_working_set_bytes": [
+                16535552
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "managed": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002097
+              ],
+              "peak_working_set_bytes": [
+                16760832
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "missing-dll": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.000205
+              ],
+              "peak_working_set_bytes": [
+                17010688
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "native": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002519
+              ],
+              "peak_working_set_bytes": [
+                17362944
+              ],
+              "native_windows": [
+                6
+              ]
+            }
+          }
+        },
+        "dense-cap": {
+          "sha256": "cda4dc926a5ef35fb6dd4a10d620a2a28b1c103a9e16826dd18713cfdb57ea23",
+          "input_bytes": 10000,
+          "expected_hits": 257,
+          "runs": {
+            "historical": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": false,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0008701
+              ],
+              "peak_working_set_bytes": [
+                16494592
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "managed": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": false,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0001928
+              ],
+              "peak_working_set_bytes": [
+                16748544
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "missing-dll": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": false,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002668
+              ],
+              "peak_working_set_bytes": [
+                17022976
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "native": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": false,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002158
+              ],
+              "peak_working_set_bytes": [
+                17383424
+              ],
+              "native_windows": [
+                1
+              ]
+            }
+          }
+        },
+        "negative": {
+          "sha256": "e8fb68ce4d4d002dba40c0a459d96807c96ded1c2fdefae3f56f8a0c06a4fecf",
+          "input_bytes": 1024,
+          "expected_hits": 0,
+          "runs": {
+            "historical": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002914
+              ],
+              "peak_working_set_bytes": [
+                16490496
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "managed": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002057
+              ],
+              "peak_working_set_bytes": [
+                16736256
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "missing-dll": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0002114
+              ],
+              "peak_working_set_bytes": [
+                17010688
+              ],
+              "native_windows": [
+                0
+              ]
+            },
+            "native": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0003086
+              ],
+              "peak_working_set_bytes": [
+                17367040
+              ],
+              "native_windows": [
+                95
+              ]
+            }
+          }
+        },
+        "random": {
+          "sha256": "6e364d6c3ff466c661bc7ed65288157710e9db680c779814242b8057f751e511",
+          "input_bytes": 16777216,
+          "expected_hits": 6,
+          "runs": {
+            "historical": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0312959,
+                0.0191376,
+                0.0193414,
+                0.0193738,
+                0.0193618,
+                0.0199321,
+                0.025317
+              ],
+              "peak_working_set_bytes": [
+                16527360,
+                16539648,
+                16482304,
+                16482304,
+                16494592,
+                16502784,
+                16494592
+              ],
+              "native_windows": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "median_mib_per_second": 825.86
+            },
+            "managed": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0317198,
+                0.0255378,
+                0.029281,
+                0.0320257,
+                0.0258737,
+                0.038487,
+                0.0265163
+              ],
+              "peak_working_set_bytes": [
+                16764928,
+                16723968,
+                16752640,
+                16781312,
+                16752640,
+                16871424,
+                16732160
+              ],
+              "native_windows": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "median_mib_per_second": 546.43
+            },
+            "native": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0098778,
+                0.0101169,
+                0.0100245,
+                0.0098285,
+                0.0124035,
+                0.0126265,
+                0.0133079
+              ],
+              "peak_working_set_bytes": [
+                17408000,
+                17358848,
+                17375232,
+                17367040,
+                17371136,
+                17387520,
+                17367040
+              ],
+              "native_windows": [
+                258,
+                258,
+                258,
+                258,
+                258,
+                258,
+                258
+              ],
+              "median_mib_per_second": 1581.51
+            }
+          }
+        },
+        "prefix-heavy": {
+          "sha256": "fd5300acfe20d59b560c90147dc055792bbd6e89d44c33962386a9ea26efb404",
+          "input_bytes": 16777216,
+          "expected_hits": 6,
+          "runs": {
+            "historical": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0578865,
+                0.0507329,
+                0.0545221,
+                0.0545813,
+                0.0475216,
+                0.0484078,
+                0.0486847
+              ],
+              "peak_working_set_bytes": [
+                16478208,
+                16502784,
+                16510976,
+                16498688,
+                16478208,
+                16502784,
+                16498688
+              ],
+              "native_windows": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "median_mib_per_second": 315.38
+            },
+            "managed": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0613538,
+                0.0583243,
+                0.058175,
+                0.0579095,
+                0.0554343,
+                0.0541275,
+                0.0536735
+              ],
+              "peak_working_set_bytes": [
+                16748544,
+                16728064,
+                16752640,
+                16740352,
+                16748544,
+                16740352,
+                16744448
+              ],
+              "native_windows": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "median_mib_per_second": 276.29
+            },
+            "native": {
+              "ordered_exact": true,
+              "backend_ok": true,
+              "full_input_read": true,
+              "extra_hits": 0,
+              "missing_hits": 0,
+              "seconds": [
+                0.0203808,
+                0.0202035,
+                0.0185399,
+                0.0197656,
+                0.0191654,
+                0.0192407,
+                0.0192025
+              ],
+              "peak_working_set_bytes": [
+                17350656,
+                17391616,
+                17362944,
+                17383424,
+                17371136,
+                17371136,
+                17367040
+              ],
+              "native_windows": [
+                258,
+                258,
+                258,
+                258,
+                258,
+                258,
+                258
+              ],
+              "median_mib_per_second": 831.57
+            }
+          }
+        }
+      },
+      "current_gates_pass": true,
+      "native_measured": true
+    }
+  ],
+  "pooled": {
+    "random": {
+      "historical": {
+        "n": 14,
+        "median_mib_per_second": 826.11,
+        "max_peak_working_set_mib": 15.77
+      },
+      "managed": {
+        "n": 14,
+        "median_mib_per_second": 606.84,
+        "max_peak_working_set_mib": 16.09
+      },
+      "native": {
+        "n": 14,
+        "median_mib_per_second": 1538.75,
+        "max_peak_working_set_mib": 16.63
+      },
+      "native_vs_current_managed": 2.54,
+      "native_vs_historical": 1.86
+    },
+    "prefix-heavy": {
+      "historical": {
+        "n": 14,
+        "median_mib_per_second": 313.07,
+        "max_peak_working_set_mib": 15.81
+      },
+      "managed": {
+        "n": 14,
+        "median_mib_per_second": 274.68,
+        "max_peak_working_set_mib": 16.02
+      },
+      "native": {
+        "n": 14,
+        "median_mib_per_second": 830.96,
+        "max_peak_working_set_mib": 16.62
+      },
+      "native_vs_current_managed": 3.03,
+      "native_vs_historical": 2.65
+    }
+  }
+}

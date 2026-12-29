@@ -4,6 +4,7 @@
 !/README.md
 !/README.ru.md
 !/CONTRIBUTING.md
+!/CHANGELOG.md
 !/.github/
 !/build.ps1
 !/src/
@@ -137,3 +138,12 @@
 !/vendor/ewfprobe/**
 /vendor/ewfprobe/**/__pycache__/
 /vendor/ewfprobe/**/*.pyc
+
+# Maintained performance regression sources; generated outputs remain ignored.
+!/tests/native-performance/
+/tests/native-performance/*
+!/tests/native-performance/run.ps1
+!/tests/native-performance/test_signature_scan.py
+!/tests/native-performance/bench_signature_scan.cpp
+!/tests/fixtures/
+!/tests/NativeSignatureAbiStub.c

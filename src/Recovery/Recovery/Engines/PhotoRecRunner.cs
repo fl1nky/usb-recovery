@@ -13,6 +13,20 @@ namespace UsbRecovery
     {
         const string DefaultCommand = "partition_none,fileopt,everything,enable,wholespace,search";
 
+        // The child's log is authoritative. If an owned descendant keeps either
+        // write handle open after the scanner exits, EOF is not guaranteed.
+        const int OutputDrainTimeoutMs = 5000;
+
+        static Task Drain(Stream stream)
+        {
+            var task = stream.CopyToAsync(Stream.Null);
+            // Cancellation may dispose a pipe before its async read unwinds.
+            // Observe that late fault without suppressing errors on a normal run.
+            task.ContinueWith(faulted => faulted.Exception.Handle(error => true), CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            return task;
+        }
+
         internal static string Arguments(string image, string directory, bool deep, RecoveryOptions options)
         {
             string command = deep ? AdvancedEngines.DeepPhotoRecCommand : DefaultCommand;
@@ -69,32 +83,39 @@ namespace UsbRecovery
                 using (var process = StartImageScanner(start))
                 {
                     job.Attach(process);
-                    try
+                    using (var stdout = process.StandardOutput)
+                    using (var stderr = process.StandardError)
                     {
-                        Task output = process.StandardOutput.BaseStream.CopyToAsync(Stream.Null);
-                        Task errors = process.StandardError.BaseStream.CopyToAsync(Stream.Null);
-                        var clock = Stopwatch.StartNew();
-                        long nextCount = 0;
-                        while (!process.WaitForExit(1000))
+                        try
                         {
-                            cancel.ThrowIfCancellationRequested();
-                            RecoveryCore.CheckRecoveryReserve(directory);
-                            if (progress != null && clock.ElapsedMilliseconds >= nextCount)
+                            Task[] drains = { Drain(stdout.BaseStream), Drain(stderr.BaseStream) };
+                            var clock = Stopwatch.StartNew();
+                            long nextCount = 0;
+                            while (!process.WaitForExit(1000))
                             {
-                                long startCount = clock.ElapsedMilliseconds;
-                                progress(CountCandidates(directory, cancel));
-                                long elapsed = clock.ElapsedMilliseconds - startCount;
-                                nextCount = clock.ElapsedMilliseconds + Math.Max(1000, 10 * elapsed);
+                                cancel.ThrowIfCancellationRequested();
+                                RecoveryCore.CheckRecoveryReserve(directory);
+                                if (progress != null && clock.ElapsedMilliseconds >= nextCount)
+                                {
+                                    long startCount = clock.ElapsedMilliseconds;
+                                    progress(CountCandidates(directory, cancel));
+                                    long elapsed = clock.ElapsedMilliseconds - startCount;
+                                    nextCount = clock.ElapsedMilliseconds + Math.Max(1000, 10 * elapsed);
+                                }
                             }
+                            cancel.ThrowIfCancellationRequested();
+                            if (process.ExitCode != 0)
+                                throw new IOException("PhotoRec завершился с кодом " + process.ExitCode + ". См. photorec.log.");
+                            if (!Task.WaitAll(drains, OutputDrainTimeoutMs, cancel))
+                                throw new IOException("Процесс PhotoRec завершился, но его вывод не закрылся. Полный поиск не подтверждён; уже найденные файлы сохранены.");
                         }
-                        cancel.ThrowIfCancellationRequested();
-                        Task.WaitAll(new[] { output, errors }, cancel);
-                        if (process.ExitCode != 0)
-                            throw new IOException("PhotoRec завершился с кодом " + process.ExitCode + ". См. photorec.log.");
-                    }
-                    finally
-                    {
-                        if (!process.HasExited) { job.Stop(); process.WaitForExit(); }
+                        finally
+                        {
+                            // Also stop descendants when the root has already exited;
+                            // do this before disposing our side of the redirected pipes.
+                            job.Stop();
+                            if (!process.HasExited) process.WaitForExit();
+                        }
                     }
                 }
             }

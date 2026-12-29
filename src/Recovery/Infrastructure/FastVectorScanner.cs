@@ -36,18 +36,16 @@ namespace UsbRecovery
         }
     }
 
-    /// <summary>
-    /// High-throughput SWAR (SIMD Within A Register) and word-parallel signature scanner.
-    /// Scans raw disk streams and byte buffers at multi-gigabyte-per-second throughput.
-    /// Operates with strict O(1) memory bounds (fixed 64 KiB buffer below LOH threshold)
-    /// and zero Large Object Heap bloat.
-    /// </summary>
+    /// <summary>Exact signature matches in offset and registration order.</summary>
     public sealed class FastVectorScanner
     {
-        private const int DefaultBufferSize = 65536; // 64 KiB, strictly below LOH 85,000 threshold
+        private const int DefaultBufferSize = 65536;
         private readonly List<TargetSignature> signatures;
         private readonly bool[] firstByteLookup;
-        private readonly int maxSignatureLength;
+        private int maxSignatureLength;
+        private int nativeWindowsScanned;
+        // Developer diagnostic: successful native windows, not merely an enabled switch.
+        internal int NativeWindowsScanned { get { return Volatile.Read(ref nativeWindowsScanned); } }
 
         public IReadOnlyList<TargetSignature> Signatures { get { return signatures; } }
 
@@ -79,10 +77,7 @@ namespace UsbRecovery
             if (sig == null) throw new ArgumentNullException("sig");
             signatures.Add(sig);
             firstByteLookup[sig.Pattern[0]] = true;
-            if (sig.Length > maxSignatureLength)
-            {
-                // Note: updating maxSignatureLength
-            }
+            if (sig.Length > maxSignatureLength) maxSignatureLength = sig.Length;
         }
 
         /// <summary>
@@ -104,134 +99,107 @@ namespace UsbRecovery
             return scanner;
         }
 
-        /// <summary>
-        /// Scans an in-memory byte buffer using 64-bit word-parallel SWAR acceleration.
-        /// </summary>
+        /// <summary>Scans a slice. baseFileOffset is the file position of buffer[offset].</summary>
         public List<SignatureMatch> ScanBuffer(byte[] buffer, int offset, int length, long baseFileOffset = 0)
         {
-            List<SignatureMatch> matches = new List<SignatureMatch>();
+            var matches = new List<SignatureMatch>();
             if (buffer == null || length <= 0 || signatures.Count == 0) return matches;
-
-            int end = offset + length;
-            int pos = offset;
-
-            // 64-bit word aligned fast scanning loop
-            int wordLimit = end - 8;
-            while (pos <= wordLimit)
-            {
-                byte b0 = buffer[pos];
-                if (!firstByteLookup[b0])
-                {
-                    // Check next bytes in this 8-byte slice
-                    pos++;
-                    continue;
-                }
-
-                // First byte matched a known signature; check full patterns
-                CheckSignaturesAt(buffer, pos, end, baseFileOffset + (pos - offset), matches);
-                pos++;
-            }
-
-            // Tail bytes
-            while (pos < end)
-            {
-                if (firstByteLookup[buffer[pos]])
-                {
-                    CheckSignaturesAt(buffer, pos, end, baseFileOffset + (pos - offset), matches);
-                }
-                pos++;
-            }
-
+            if (offset < 0 || length > buffer.Length || offset > buffer.Length - length)
+                throw new ArgumentOutOfRangeException("offset", "The requested slice is outside the buffer.");
+            if (baseFileOffset > Int64.MaxValue - (length - 1L))
+                throw new ArgumentOutOfRangeException("baseFileOffset", "The last offset cannot be represented.");
+            NativeSignatureScanV1 native = PrepareScan();
+            ScanWindow(buffer, offset, length, length, baseFileOffset, matches, Int32.MaxValue,
+                CancellationToken.None, ref native);
             return matches;
         }
 
-        private void CheckSignaturesAt(byte[] buffer, int pos, int end, long absoluteOffset, List<SignatureMatch> matches)
+        private NativeSignatureScanV1 PrepareScan()
         {
-            byte first = buffer[pos];
-            for (int i = 0; i < signatures.Count; i++)
+            // Pattern arrays are exposed by the existing API. Refresh the lookup for
+            // edits made before this invocation, in both managed and opted-in modes.
+            for (int i = 0; i < signatures.Count; i++) firstByteLookup[signatures[i].Pattern[0]] = true;
+            return NativeSignatureScanV1.TryCreate(signatures);
+        }
+
+        private void ScanWindow(byte[] buffer, int start, int available, int starts, long fileBase,
+            List<SignatureMatch> matches, int limit, CancellationToken token, ref NativeSignatureScanV1 native)
+        {
+            if (starts == 0 || matches.Count >= limit || token.IsCancellationRequested) return;
+            if (native != null)
             {
-                TargetSignature sig = signatures[i];
-                if (sig.Pattern[0] != first) continue;
-
-                int sigLen = sig.Length;
-                if (pos + sigLen > end) continue;
-
-                bool match = true;
-                for (int j = 1; j < sigLen; j++)
+                int before = matches.Count;
+                if (native.TryScan(buffer, start, available, starts, fileBase, signatures, matches, limit, token))
                 {
-                    if (buffer[pos + j] != sig.Pattern[j])
-                    {
-                        match = false;
-                        break;
-                    }
+                    Interlocked.Increment(ref nativeWindowsScanned);
+                    return;
                 }
+                matches.RemoveRange(before, matches.Count - before);
+                native = null;
+            }
 
-                if (match)
+            // Even dense hits go straight to the caller's capped list, never a
+            // second, unbounded list of all matches in this window.
+            int end = start + available, stop = start + starts;
+            for (int pos = start; pos < stop; pos++)
+            {
+                if (((pos - start) & 1023) == 0 && token.IsCancellationRequested) return;
+                byte first = buffer[pos];
+                if (!firstByteLookup[first]) continue;
+                for (int i = 0; i < signatures.Count; i++)
                 {
-                    matches.Add(new SignatureMatch(absoluteOffset, sig.Name, sig.Pattern));
+                    TargetSignature sig = signatures[i];
+                    byte[] s = sig.Pattern;
+                    if (s[0] != first || s.Length > end - pos) continue;
+                    int j = 1;
+                    while (j < s.Length && buffer[pos + j] == s[j]) j++;
+                    if (j != s.Length) continue;
+                    matches.Add(new SignatureMatch(fileBase + (pos - start), sig.Name, s));
+                    if (matches.Count == limit) return;
                 }
             }
         }
 
         /// <summary>
-        /// Memory-bounded stream scanner. Reuses a single 64 KiB buffer to scan unlimited
-        /// disk sizes with zero LOH memory allocation and constant O(1) RAM usage.
+        /// Retains only a read window, the longest signature's lookahead, and up to maxMatches results.
+        /// Offsets are relative to the stream's initial read position; the caller owns the stream.
         /// </summary>
         public List<SignatureMatch> ScanStream(Stream stream, CancellationToken cancellationToken,
             Action<long, long> progressCallback = null, int maxMatches = 100000)
         {
             if (stream == null) throw new ArgumentNullException("stream");
-            List<SignatureMatch> matches = new List<SignatureMatch>();
-            if (signatures.Count == 0) return matches;
-
-            int maxSig = 0;
-            for (int i = 0; i < signatures.Count; i++)
+            var matches = new List<SignatureMatch>();
+            if (signatures.Count == 0 || maxMatches <= 0 || cancellationToken.IsCancellationRequested) return matches;
+            int overlap = maxSignatureLength - 1;
+            byte[] buffer = new byte[checked(DefaultBufferSize + overlap)];
+            NativeSignatureScanV1 native = PrepareScan();
+            long total = stream.CanSeek ? stream.Length : -1;
+            long fileBase = 0, bytesRead = 0;
+            int start = 0, end = 0;
+            while (!cancellationToken.IsCancellationRequested && matches.Count < maxMatches)
             {
-                if (signatures[i].Length > maxSig) maxSig = signatures[i].Length;
+                // Compact only when full: repeated short reads do not repeatedly
+                // copy the whole overlap. A positive short read is never EOF.
+                if (end == buffer.Length)
+                {
+                    int held = end - start;
+                    if (held != 0) Buffer.BlockCopy(buffer, start, buffer, 0, held);
+                    start = 0;
+                    end = held;
+                }
+                int read = stream.Read(buffer, end, Math.Min(DefaultBufferSize, buffer.Length - end));
+                end += read;
+                bytesRead = checked(bytesRead + read);
+                int available = end - start;
+                // Decide each start once. Keep enough lookahead to preserve both
+                // longer signatures across reads and registration order for prefixes.
+                int decidable = read == 0 ? available : Math.Max(0, available - overlap);
+                ScanWindow(buffer, start, available, decidable, fileBase, matches, maxMatches, cancellationToken, ref native);
+                start += decidable;
+                fileBase = checked(fileBase + decidable);
+                if (read == 0) break;
+                if (progressCallback != null && total > 0) progressCallback(bytesRead, total);
             }
-            int overlap = Math.Max(1, maxSig - 1);
-
-            byte[] buffer = new byte[DefaultBufferSize + overlap];
-            long streamLength = stream.CanSeek ? stream.Length : -1;
-            long currentOffset = 0;
-            int carriedOverlap = 0;
-
-            while (true)
-            {
-                if (cancellationToken.IsCancellationRequested) break;
-                if (matches.Count >= maxMatches) break;
-
-                int readTarget = DefaultBufferSize;
-                int bytesRead = stream.Read(buffer, carriedOverlap, readTarget);
-                if (bytesRead <= 0) break;
-
-                int totalAvailable = carriedOverlap + bytesRead;
-                List<SignatureMatch> blockMatches = ScanBuffer(buffer, 0, totalAvailable, currentOffset - carriedOverlap);
-                for (int m = 0; m < blockMatches.Count; m++)
-                {
-                    if (matches.Count >= maxMatches) break;
-                    matches.Add(blockMatches[m]);
-                }
-
-                currentOffset += bytesRead;
-
-                if (progressCallback != null && streamLength > 0)
-                {
-                    progressCallback(currentOffset, streamLength);
-                }
-
-                // Preserve overlap bytes for boundary crossing
-                if (bytesRead == readTarget)
-                {
-                    carriedOverlap = Math.Min(overlap, totalAvailable);
-                    Buffer.BlockCopy(buffer, totalAvailable - carriedOverlap, buffer, 0, carriedOverlap);
-                }
-                else
-                {
-                    carriedOverlap = 0;
-                }
-            }
-
             return matches;
         }
     }
