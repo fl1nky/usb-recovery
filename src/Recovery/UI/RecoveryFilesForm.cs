@@ -72,7 +72,10 @@ namespace UsbRecovery
 
     public sealed class RecoveryFilesForm : Form
     {
-        readonly RowStyle previewFooterRow=new RowStyle(SizeType.Absolute,68);readonly DocumentMediaPreviewPanel documentMediaPreview=new DocumentMediaPreviewPanel();readonly TreeView folders=new TreeView();readonly SplitContainer browser=new SplitContainer();readonly Button folderToggle=new Button(),overviewToggle=new Button();readonly RecoveryResultsOverview overview=new RecoveryResultsOverview();readonly RowStyle overviewRow=new RowStyle(SizeType.Absolute,128);bool? overviewExpanded;string folderFilter="";
+        readonly RowStyle previewFooterRow=new RowStyle(SizeType.Absolute,68);readonly DocumentMediaPreviewPanel documentMediaPreview=new DocumentMediaPreviewPanel();readonly TreeView folders=new TreeView();readonly SplitContainer browser=new SplitContainer();readonly Button folderToggle=new Button(),overviewToggle=new Button(),previewToggle=new Button();readonly RecoveryResultsOverview overview=new RecoveryResultsOverview();readonly RowStyle overviewRow=new RowStyle(SizeType.Absolute,128);bool? overviewExpanded;string folderFilter="";
+        bool? previewExpanded;
+        bool fittingPreview;
+        int preferredPreviewWidth=310;
         static IEnumerable<OriginalLocation> Locations(RecoveredItem item)
         {
             if(item.OriginalLocations!=null&&item.OriginalLocations.Any(x=>x!=null&&!String.IsNullOrEmpty(x.Path)))return item.OriginalLocations.Where(x=>x!=null&&!String.IsNullOrEmpty(x.Path));
@@ -89,6 +92,9 @@ namespace UsbRecovery
         }
         public void ShowFolderBrowser(bool value)
         {
+            // In a narrow single-pane preview, opening folders explicitly
+            // returns to the list rather than opening a hidden tree.
+            if(value&&content.Panel1Collapsed)ShowPreview(false);
             browser.Panel1Collapsed=!value;folderToggle.Text=value?"Скрыть папки":"Папки";if(!value){folderFilter="";page=0;RefreshRows();}
             if(value&&browser.Width>364)browser.SplitterDistance=Math.Min(200,Math.Max(120,browser.Width-244));
         }
@@ -124,16 +130,76 @@ namespace UsbRecovery
             grid.Columns.Add(new DataGridViewCheckBoxColumn{Name="pick",HeaderText="✓",Width=34});Column("Файл",210);Column("Тип",100);Column("Байт",90);Column("Способ",125);Column("Состояние",160);grid.Columns[1].AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill;browser.Size=new Size(760,400);browser.Dock=DockStyle.Fill;browser.FixedPanel=FixedPanel.Panel1;browser.Panel1MinSize=120;browser.Panel2MinSize=240;browser.SplitterDistance=200;browser.SplitterWidth=6;browser.Panel1Collapsed=true;folders.Dock=DockStyle.Fill;folders.HideSelection=false;folders.Name="original-folder-tree";browser.Panel1.Controls.Add(folders);browser.Panel2.Controls.Add(grid);content.Panel1.Controls.Add(browser);folderToggle.Text="Папки";folderToggle.Size=new Size(124,34);folderToggle.Anchor=AnchorStyles.Top|AnchorStyles.Left;folderToggle.Margin=new Padding(4,4,0,0);headingActions.Controls.Add(folderToggle);overviewToggle.Text="Свернуть сводку";overviewToggle.Name="toggle-results-overview";overviewToggle.Size=new Size(145,34);overviewToggle.Anchor=AnchorStyles.Top|AnchorStyles.Left;overviewToggle.Margin=new Padding(0,4,4,0);headingActions.Controls.Add(overviewToggle);headingActions.Controls.SetChildIndex(overviewToggle,0);overviewToggle.Click+=delegate{ShowOverview(overview.Compact);};folderToggle.Click+=delegate{if(!busy)ShowFolderBrowser(browser.Panel1Collapsed);};folders.AfterSelect+=delegate{if(busy)return;folderFilter=Convert.ToString(folders.SelectedNode==null?"":folders.SelectedNode.Tag);page=0;RefreshRows();};
             var preview=new TableLayoutPanel{Dock=DockStyle.Fill,BackColor=Color.White,Padding=new Padding(10),ColumnCount=1,RowCount=3};preview.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));preview.RowStyles.Add(new RowStyle(SizeType.Absolute,24));preview.RowStyles.Add(new RowStyle(SizeType.Percent,100));preview.RowStyles.Add(previewFooterRow);var previewHeader=new Panel{Dock=DockStyle.Fill};hexMode.Text="HEX";hexMode.Name="hex-preview";hexMode.AutoSize=true;hexMode.Dock=DockStyle.Right;previewHeader.Controls.Add(new Label{Text="ПРЕДПРОСМОТР",Tag="muted",Dock=DockStyle.Fill,Font=new Font("Segoe UI",8F,FontStyle.Bold)});previewHeader.Controls.Add(hexMode);hexMode.CheckedChanged+=delegate{ShowSelection();};preview.Controls.Add(previewHeader,0,0);var previewBody=new Panel{Dock=DockStyle.Fill,Margin=Padding.Empty};previewImage.Dock=DockStyle.Fill;previewImage.SizeMode=PictureBoxSizeMode.Zoom;previewText.Dock=DockStyle.Fill;previewText.Multiline=true;previewText.ReadOnly=true;previewText.ScrollBars=ScrollBars.Both;previewText.Font=new Font("Consolas",9F);previewText.WordWrap=true;previewBody.Controls.Add(previewImage);previewBody.Controls.Add(previewText);documentMediaPreview.Visible=false;previewBody.Controls.Add(documentMediaPreview);documentMediaPreview.MessageChanged+=delegate(string text){previewMessage.Text=text;};preview.Controls.Add(previewBody,0,1);previewMessage.Dock=DockStyle.Fill;previewMessage.Font=new Font("Segoe UI",8.5F);previewMessage.ForeColor=UiTheme.Muted;previewMessage.Padding=new Padding(0,6,0,0);preview.Controls.Add(previewMessage,0,2);content.Panel2.Controls.Add(preview);layout.Controls.Add(content,0,4);
             details.Dock=DockStyle.Fill;details.ReadOnly=true;details.Multiline=true;details.ScrollBars=ScrollBars.Vertical;details.Font=new Font("Consolas",8.5F);details.Name="file-provenance";layout.Controls.Add(details,0,5);
-            var footer=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=5,RowCount=2,Margin=Padding.Empty};footer.RowStyles.Add(new RowStyle(SizeType.Absolute,38));footer.RowStyles.Add(new RowStyle(SizeType.Absolute,30));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,70));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,125));previous.Text="← Назад";next.Text="Далее →";export.Text="Копировать отмеченные";export.Tag="primary";stop.Text="Остановить";stop.Enabled=false;int col=0;foreach(var button in new[]{previous,next,export,stop}){button.Dock=DockStyle.Fill;button.MinimumSize=new Size(0,32);if(col==2){pageStatus.Dock=DockStyle.Fill;pageStatus.TextAlign=ContentAlignment.MiddleCenter;pageStatus.Tag="muted";footer.Controls.Add(pageStatus,col++,0);}footer.Controls.Add(button,col++,0);}preserveFolders.Text="Сохранить папки";preserveFolders.Name="preserve-original-folders";preserveFolders.AutoSize=true;preserveFolders.Margin=new Padding(0,4,0,0);footer.Controls.Add(preserveFolders,0,1);footer.SetColumnSpan(preserveFolders,5);var folderTip=new ToolTip();folderTip.SetToolTip(preserveFolders,"Подтверждённые пути — по исходным томам. Все подтверждённые имена одинакового файла сохраняются. Остальные файлы — в папке «Без подтверждённой папки».");Disposed+=delegate{folderTip.Dispose();};layout.Controls.Add(footer,0,6);feedback.Dock=DockStyle.Fill;feedback.Tag="muted";feedback.AutoEllipsis=true;feedback.Font=new Font("Segoe UI",8.5F);feedback.Text=index.Items.Count==0?"В доступных источниках ничего не найдено. Это не доказывает окончательное уничтожение данных.":"Выбери строку для просмотра. Оригинальные файлы не запускаются.";layout.Controls.Add(feedback,0,7);
+            var footer=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=5,RowCount=2,Margin=Padding.Empty};footer.RowStyles.Add(new RowStyle(SizeType.Absolute,38));footer.RowStyles.Add(new RowStyle(SizeType.Absolute,30));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,70));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,125));previous.Text="← Назад";next.Text="Далее →";export.Text="Копировать отмеченные";export.Tag="primary";stop.Text="Остановить";stop.Enabled=false;int col=0;foreach(var button in new[]{previous,next,export,stop}){button.Dock=DockStyle.Fill;button.MinimumSize=new Size(0,32);if(col==2){pageStatus.Dock=DockStyle.Fill;pageStatus.TextAlign=ContentAlignment.MiddleCenter;pageStatus.Tag="muted";footer.Controls.Add(pageStatus,col++,0);}footer.Controls.Add(button,col++,0);}preserveFolders.Text="Сохранить папки";preserveFolders.Name="preserve-original-folders";preserveFolders.AutoSize=true;preserveFolders.Margin=new Padding(0,4,0,0);footer.Controls.Add(preserveFolders,0,1);footer.SetColumnSpan(preserveFolders,3);previewToggle.Name="toggle-results-preview";previewToggle.Text="Предпросмотр (F6)";previewToggle.AutoSize=true;previewToggle.AutoSizeMode=AutoSizeMode.GrowAndShrink;previewToggle.Dock=DockStyle.Right;previewToggle.Margin=Padding.Empty;previewToggle.Click+=delegate{ShowPreview(content.Panel2Collapsed);};footer.Controls.Add(previewToggle,3,1);footer.SetColumnSpan(previewToggle,2);var folderTip=new ToolTip();folderTip.SetToolTip(previewToggle,"Показать или скрыть встроенный предпросмотр. F6. Отметки, папки и фильтры сохраняются.");folderTip.SetToolTip(preserveFolders,"Подтверждённые пути — по исходным томам. Все подтверждённые имена одинакового файла сохраняются. Остальные файлы — в папке «Без подтверждённой папки».");Disposed+=delegate{folderTip.Dispose();};layout.Controls.Add(footer,0,6);feedback.Dock=DockStyle.Fill;feedback.Tag="muted";feedback.AutoEllipsis=true;feedback.Font=new Font("Segoe UI",8.5F);feedback.Text=index.Items.Count==0?"В доступных источниках ничего не найдено. Это не доказывает окончательное уничтожение данных.":"Выбери строку для просмотра. Оригинальные файлы не запускаются.";layout.Controls.Add(feedback,0,7);
             query.TextChanged+=delegate{page=0;RefreshRows();};foreach(var filter in new[]{category,method,quality})filter.SelectedIndexChanged+=delegate{page=0;RefreshRows();};onlySelected.CheckedChanged+=delegate{page=0;RefreshRows();};previous.Click+=delegate{page--;RefreshRows();};next.Click+=delegate{page++;RefreshRows();};export.Click+=delegate{ExportSelected();};stop.Click+=delegate{if(cancellation!=null)cancellation.Cancel();};clear.Click+=delegate{if(busy)return;selected.Clear();RefreshRows();};
             all.CheckedChanged+=delegate{if(binding||busy)return;foreach(var item in filtered){if(all.Checked)selected.Add(item.Path);else selected.Remove(item.Path);}RefreshRows();};
             grid.CurrentCellDirtyStateChanged+=delegate{if(grid.IsCurrentCellDirty)grid.CommitEdit(DataGridViewDataErrorContexts.Commit);};grid.CellValueChanged+=delegate(object sender,DataGridViewCellEventArgs e){if(binding||e.RowIndex<0||e.ColumnIndex!=0)return;var row=grid.Rows[e.RowIndex];var item=row.Tag as RecoveredItem;if(item==null)return;if(Convert.ToBoolean(row.Cells[0].Value))selected.Add(item.Path);else selected.Remove(item.Path);if(onlySelected.Checked)RefreshRows();else UpdateCount();};
             grid.ColumnHeaderMouseClick+=delegate(object sender,DataGridViewCellMouseEventArgs e){if(e.ColumnIndex<1||busy)return;ascending=sortColumn==e.ColumnIndex?!ascending:true;sortColumn=e.ColumnIndex;page=0;RefreshRows();};grid.SelectionChanged+=delegate{if(!binding)ShowSelection();};
-            Resize+=delegate{FitOverview();FitPreview();};Shown+=delegate{FitOverview();FitPreview();previewReady=true;ShowSelection();};FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy){e.Cancel=true;if(cancellation!=null)cancellation.Cancel();}};Disposed+=delegate{documentMediaPreview.Stop();if(previewCancellation!=null){previewCancellation.Cancel();previewCancellation.Dispose();previewCancellation=null;}if(previewImage.Image!=null){previewImage.Image.Dispose();previewImage.Image=null;}};BuildFolders();UiTheme.ApplyTree(this);FitOverview();RefreshRows();
+            content.SizeChanged+=delegate{FitPreview();};grid.SizeChanged+=delegate{FitResultColumns();};content.SplitterMoved+=delegate{if(!fittingPreview&&!content.Panel1Collapsed&&!content.Panel2Collapsed)preferredPreviewWidth=content.Panel2.Width+content.SplitterWidth;FitResultColumns();};Resize+=delegate{FitOverview();FitPreview();};Shown+=delegate{FitOverview();FitPreview();previewReady=true;ShowSelection();};FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy){e.Cancel=true;if(cancellation!=null)cancellation.Cancel();}};Disposed+=delegate{documentMediaPreview.Stop();if(previewCancellation!=null){previewCancellation.Cancel();previewCancellation.Dispose();previewCancellation=null;}if(previewImage.Image!=null){previewImage.Image.Dispose();previewImage.Image=null;}};BuildFolders();UiTheme.ApplyTree(this);FitOverview();RefreshRows();
         }
         public void ShowOverview(bool expanded){overviewExpanded=expanded;FitOverview();}
         void FitOverview(){bool expanded=overviewExpanded??(ClientSize.Height>=760&&ClientSize.Width>=1050);overview.Compact=!expanded;overviewRow.Height=expanded?128:40;overviewToggle.Text=expanded?"Свернуть сводку":"Сводка";}
-        void FitPreview(){if(content.Width<10)return;if(content.Width<680){content.Panel2Collapsed=true;}else{content.Panel2Collapsed=false;int distance=content.Width-310;if(distance>content.Panel1MinSize&&distance<content.Width-content.Panel2MinSize)content.SplitterDistance=distance;}if(grid.Columns.Count>4){grid.Columns[2].Visible=content.Panel1.Width>780;grid.Columns[4].Visible=content.Panel1.Width>950;}}
+        public void ShowPreview(bool expanded)
+        {
+            previewExpanded=expanded;
+            FitPreview();
+        }
+
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if(keyData==Keys.F6){ShowPreview(content.Panel2Collapsed);return true;}
+            return base.ProcessCmdKey(ref msg,keyData);
+        }
+
+        void FitPreview()
+        {
+            if(content.Width<10||fittingPreview)return;
+            fittingPreview=true;
+            try
+            {
+                bool narrow=content.Width<680;
+                bool show=previewExpanded??!narrow;
+                // A single pane does not need split-pane minimum widths. This
+                // lets a compact viewport switch from list to preview with F6.
+                if(!show||narrow){content.Panel1MinSize=0;content.Panel2MinSize=0;}
+                if(!show)
+                {
+                    content.Panel1Collapsed=false;
+                    content.Panel2Collapsed=true;
+                }
+                else if(narrow)
+                {
+                    content.Panel2Collapsed=false;
+                    content.Panel1Collapsed=true;
+                }
+                else
+                {
+                    content.Panel1Collapsed=false;
+                    content.Panel2Collapsed=false;
+                    int distance=Math.Max(400,Math.Min(content.Width-content.SplitterWidth-260,content.Width-preferredPreviewWidth));
+                    if(content.SplitterDistance!=distance)content.SplitterDistance=distance;
+                    content.Panel1MinSize=400;
+                    content.Panel2MinSize=260;
+                }
+                previewToggle.Text=show?(narrow?"К списку (F6)":"Скрыть просмотр (F6)"):"Предпросмотр (F6)";
+                previewToggle.AccessibleName=previewToggle.Text;
+                FitResultColumns();
+            }
+            finally{fittingPreview=false;}
+        }
+
+        void FitResultColumns()
+        {
+            if(grid.Columns.Count<=4||grid.ClientSize.Width<1)return;
+            // Folder tree and preview each take space from the actual grid.
+            // Keep name and core file facts readable rather than using the
+            // enclosing panel's width for optional columns.
+            bool type=grid.ClientSize.Width>780,method=grid.ClientSize.Width>950;
+            var current=grid.CurrentCell;
+            if(current!=null&&((current.ColumnIndex==2&&!type)||(current.ColumnIndex==4&&!method)))
+                grid.CurrentCell=grid.Rows[current.RowIndex].Cells[1];
+            grid.Columns[2].Visible=type;grid.Columns[4].Visible=method;
+        }
         void Column(string title,int width){grid.Columns.Add(new DataGridViewTextBoxColumn{HeaderText=title,ReadOnly=true,Width=width,SortMode=DataGridViewColumnSortMode.Programmatic});}
         void UpdateCount(){var visible=new HashSet<string>(filtered.Select(x=>x.Path),StringComparer.Ordinal);int hidden=selected.Count(x=>!visible.Contains(x));count.Text="Найдено "+filtered.Count+" · выбрано "+selected.Count+(hidden>0?" · вне фильтра "+hidden:"");binding=true;try{all.Checked=filtered.Count>0&&filtered.All(x=>selected.Contains(x.Path));}finally{binding=false;}export.Enabled=!busy&&selected.Count>0;clear.Enabled=!busy&&selected.Count>0;}
         void RefreshRows()

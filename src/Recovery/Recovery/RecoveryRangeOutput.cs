@@ -29,6 +29,11 @@ namespace UsbRecovery
         readonly FileStream source;
         readonly CancellationToken cancel;
         readonly Func<RecoveryRangeRecord, bool> canonicalName;
+        // A publisher already owns a positionful source stream and is used
+        // synchronously. Keep one lazy scratch buffer per publisher, not per
+        // recovered range; memory stays bounded regardless of result count.
+        const int CopyBufferBytes = 64 * 1024;
+        byte[] copyBuffer;
         public RecoveryRangeOutput(string directory, string outputFolder, FileStream image,
             long maximum, CancellationToken token, Func<RecoveryRangeRecord, bool> namePolicy = null)
         {
@@ -62,7 +67,14 @@ namespace UsbRecovery
         {
             source.Position = record.Offset;
             long left = record.Bytes;
-            byte[] buffer = new byte[64 * 1024];
+            cancel.ThrowIfCancellationRequested();
+            // Tiny-only recoveries need little scratch; doubling bounds total
+            // growth allocations even if many record sizes appear in order.
+            int needed = (int)Math.Min(left, CopyBufferBytes);
+            if (copyBuffer == null || copyBuffer.Length < needed)
+                copyBuffer = new byte[Math.Min(CopyBufferBytes,
+                    Math.Max(needed, copyBuffer == null ? 4096 : copyBuffer.Length * 2))];
+            byte[] buffer = copyBuffer;
             using (var sha = SHA256.Create())
             {
                 while (left > 0)

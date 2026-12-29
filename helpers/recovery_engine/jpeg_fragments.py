@@ -1185,6 +1185,11 @@ class ProgressiveState:
                         yield ident, (y + row) * stride + x + column, dc, ac
 
 
+# Python 3.10+ has the allocation-free population count; keep the helper
+# usable by developer-side Python 3.9 benchmark tooling.
+_progressive_popcount = getattr(int, 'bit_count', lambda value: bin(value).count('1'))
+
+
 def progressive_block(bits, mask, dc, ac, ss, se, ah, eobrun, predictor):
     if not ss:
         if ah:
@@ -1238,24 +1243,35 @@ def progressive_block(bits, mask, dc, ac, ss, se, ah, eobrun, predictor):
             elif run != 15:
                 eobrun = (1 << run) + bits.get(run)
                 break
-            while coefficient <= se:
-                if mask & (1 << coefficient):
-                    bits.get(1)
-                else:
-                    run -= 1
-                    if run < 0:
-                        break
-                coefficient += 1
-            if coefficient > se:
+            # Locate the (run + 1)-th currently zero coefficient using its
+            # 64-bit occupancy, not a Python loop over every spectral slot.
+            # Pre-existing nonzeros before that target consume exactly one
+            # correction bit each, whose values do not change occupancy.
+            width = se - coefficient + 1
+            band_mask = (1 << width) - 1
+            occupied = (mask >> coefficient) & band_mask
+            zeros = band_mask ^ occupied
+            for _ in range(run):
+                zeros &= zeros - 1
+            if not zeros:
+                # The old walk consumed all available correction bits before
+                # raising refine_run. Keep that error order: a truncated or
+                # unstuffed-marker byte must still win when present.
+                bits.get(_progressive_popcount(occupied))
                 raise InvalidJpeg("jpeg_progressive_refine_run")
+            delta = (zeros & -zeros).bit_length() - 1
+            bits.get(delta - run)
+            coefficient += delta
             if size:
                 mask |= 1 << coefficient
             coefficient += 1
     if eobrun:
-        while coefficient <= se:
-            if mask & (1 << coefficient):
-                bits.get(1)
-            coefficient += 1
+        # EOBRUN carries only correction bits for the already nonzero slots.
+        # Batch at most 63 bits; Bits.get preserves FF00 and EOF semantics.
+        remaining = se - coefficient + 1
+        if remaining > 0:
+            occupied = (mask >> coefficient) & ((1 << remaining) - 1)
+            bits.get(_progressive_popcount(occupied))
         eobrun -= 1
     return mask, eobrun, predictor
 

@@ -228,12 +228,62 @@ namespace UsbRecovery
             File.Move(partial, path);
         }
 
+        // A byte-identical record can have several physical copies. Choosing the
+        // earliest copy greedily can block a later member even though a
+        // disjoint mapping exists. Exhaust only a bounded deterministic search
+        // over already CRC-checked, raw-byte-identical alternatives; the
+        // search changes placements, not any selected archive bytes.
+        const long MaximumPlacementWork = 4L * 1024 * 1024;
+        static List<Local> PlaceZipMembers(List<List<Local>> alternatives, DirectoryRecord central,
+            CancellationToken cancel)
+        {
+            long end = central.Offset + central.Bytes + central.EocdBytes;
+            var choices = alternatives.Select(group => group
+                .Where(x => x.Offset >= end || x.Offset + x.RecordBytes <= central.Offset)
+                .OrderBy(x => x.Offset).ToArray()).ToArray();
+            if (choices.Any(group => group.Length == 0)) throw new Reject("physical_overlap");
+
+            // Explicit stack avoids recursive depth on up to MaximumEntries
+            // members. The first path is the previous greedy choice.
+            var selected = new Local[choices.Length];
+            var next = new int[choices.Length];
+            long work = 0;
+            int depth = 0;
+            while (depth >= 0)
+            {
+                cancel.ThrowIfCancellationRequested();
+                bool placed = false;
+                while (next[depth] < choices[depth].Length)
+                {
+                    if (++work > MaximumPlacementWork) throw new Reject("physical_mapping_search_incomplete");
+                    Local candidate = choices[depth][next[depth]++];
+                    bool overlap = false;
+                    for (int i = 0; i < depth; i++)
+                    {
+                        if (++work > MaximumPlacementWork) throw new Reject("physical_mapping_search_incomplete");
+                        Local prior = selected[i];
+                        if (candidate.Offset < prior.Offset + prior.RecordBytes &&
+                            prior.Offset < candidate.Offset + candidate.RecordBytes)
+                        { overlap = true; break; }
+                    }
+                    if (overlap) continue;
+                    selected[depth] = candidate;
+                    depth++;
+                    if (depth == choices.Length) return selected.ToList();
+                    next[depth] = 0;
+                    placed = true;
+                    break;
+                }
+                if (!placed) depth--;
+            }
+            throw new Reject("physical_overlap");
+        }
+
         static Result AssembleZip(FileStream input, DirectoryRecord central, Dictionary<string, List<Local>> locals,
             string folder, Report report, ZipScanState state, RecoveryMethodJournal<ZipScanState> journal,
             RecoveryOutputLedger<ZipEvent> ledger, CancellationToken cancel, ZipMemberVerifier verifier)
         {
             var ordered = central.Entries.OrderBy(e => e.LogicalOffset).ToArray();
-            var chosen = new List<Local>();
             var alternatives = new List<List<Local>>();
             long logical = 0;
             for (int index = 0; index < ordered.Length; index++)
@@ -256,14 +306,23 @@ namespace UsbRecovery
                 if (valid.Count == 0) throw new Reject("member_crc_or_length");
                 if (valid.Select(x => x.RawSha).Distinct(StringComparer.Ordinal).Take(2).Count() != 1)
                     throw new Reject("member_ambiguous_raw_versions");
-                Local selected = valid.OrderBy(x => x.Offset).FirstOrDefault(v =>
-                    !chosen.Any(x => v.Offset < x.Offset + x.RecordBytes && x.Offset < v.Offset + v.RecordBytes) &&
-                    !(v.Offset < central.Offset + central.Bytes + central.EocdBytes && central.Offset < v.Offset + v.RecordBytes));
-                if (selected == null) throw new Reject("physical_overlap");
-                chosen.Add(selected); alternatives.Add(valid); logical = next;
+                alternatives.Add(valid); logical = next;
             }
             if (logical != central.LogicalOffset) throw new Reject("logical_directory_offset");
             verifier.Flush();
+            List<Local> chosen;
+            try { chosen = PlaceZipMembers(alternatives, central, cancel); }
+            catch (Reject error)
+            {
+                if (error.Code == "physical_mapping_search_incomplete")
+                {
+                    Skip(report, error.Code);
+                    state.Limited = true; report.Status = "limited";
+                    CommitZip(state, report, journal, ledger);
+                    throw new IOException("Поиск неперекрывающихся копий ZIP достиг предела.");
+                }
+                throw;
+            }
             long length = logical + central.Bytes + central.EocdBytes;
             if (length > MaximumArchiveBytes) throw new Reject("archive_limit");
             bool contiguous = true;

@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -140,36 +142,107 @@ namespace UsbRecovery
                         }
                     }
                 }
-                VerifyCompletion(directory, cancel);
-                return CountCandidates(directory, cancel);
+                return VerifyCompletionAndCount(directory, cancel);
             }
         }
 
         static int CountCandidates(string directory, CancellationToken cancel)
         {
             int count = 0;
-            foreach (string root in Directory.EnumerateDirectories(directory, "files.*"))
-                foreach (string path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
-                {
-                    cancel.ThrowIfCancellationRequested();
-                    if (!Path.GetFileName(path).Equals("report.xml", StringComparison.OrdinalIgnoreCase))
-                        count++;
-                }
+            foreach (var root in new DirectoryInfo(directory).EnumerateDirectories("files.*"))
+            {
+                if ((root.Attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("Недопустимое перенаправление результатов PhotoRec.");
+                count = checked(count + CountDirectory(root, cancel, 0));
+            }
+            return count;
+        }
+
+        // PhotoRec writes ordinary directories. Never descend into a junction or
+        // count a link as recovered evidence. Enumerate depth first without
+        // retaining an unbounded list of candidate paths.
+        static int CountDirectory(DirectoryInfo directory, CancellationToken cancel, int depth)
+        {
+            cancel.ThrowIfCancellationRequested();
+            if (depth > 64 || (directory.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Недопустимое перенаправление или вложенность результатов PhotoRec.");
+            int count = 0;
+            foreach (var entry in directory.EnumerateFileSystemInfos())
+            {
+                cancel.ThrowIfCancellationRequested();
+                FileAttributes attributes = entry.Attributes;
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new IOException("Результат PhotoRec является ссылкой, а не сохранённым файлом.");
+                var child = entry as DirectoryInfo;
+                if (child != null) count = checked(count + CountDirectory(child, cancel, depth + 1));
+                else if (!entry.Name.Equals("report.xml", StringComparison.OrdinalIgnoreCase) &&
+                    !entry.Name.EndsWith(".partial", StringComparison.OrdinalIgnoreCase))
+                    count = checked(count + 1);
+            }
             return count;
         }
 
         static readonly Regex Pass = new Regex(@"^Pass [0-9]+ \(blocksize=[0-9]+\) STATUS_[A-Z0-9_]+$");
-        static readonly Regex Total = new Regex(@"^Total: [0-9]+ files? found$");
+        static readonly Regex Total = new Regex(@"^Total: ([0-9]{1,10}) files? found$");
+        const int MaximumLogLine = 1024 * 1024;
+
+        // A corrupt native log must not make ReadLine allocate an entire
+        // unbounded line. Refuse ambiguous evidence rather than hide a huge
+        // or malformed control line; all prior output remains on disk.
+        static IEnumerable<string> CompletionLines(string path, CancellationToken cancel)
+        {
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 8192, FileOptions.SequentialScan))
+            using (var reader = new StreamReader(stream, Encoding.UTF8, true, 8192))
+            {
+                char[] buffer = new char[8192];
+                var line = new StringBuilder();
+                int read;
+                while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    int start = 0;
+                    while (start < read)
+                    {
+                        int newline = Array.IndexOf(buffer, '\n', start, read - start);
+                        int end = newline < 0 ? read : newline;
+                        if (end - start > MaximumLogLine - line.Length)
+                            throw new IOException("Слишком длинная строка в журнале PhotoRec. Полный поиск не подтверждён.");
+                        line.Append(buffer, start, end - start);
+                        if (newline >= 0)
+                        {
+                            yield return line.ToString().TrimEnd('\r');
+                            line.Length = 0;
+                        }
+                        start = newline < 0 ? read : newline + 1;
+                    }
+                }
+                if (line.Length > 0) yield return line.ToString().TrimEnd('\r');
+            }
+        }
+
+        static bool EntryExists(string path)
+        {
+            try { File.GetAttributes(path); return true; }
+            catch (FileNotFoundException) { return false; }
+            catch (DirectoryNotFoundException) { return false; }
+        }
 
         internal static void VerifyCompletion(string directory, CancellationToken cancel)
         {
-            string log = Path.Combine(directory, "photorec.log");
-            if (File.Exists(Path.Combine(directory, "photorec.ses")) || !File.Exists(log))
+            VerifyCompletionAndCount(directory, cancel);
+        }
+
+        static int VerifyCompletionAndCount(string directory, CancellationToken cancel)
+        {
+            string log = RecoveryCatalog.SafeFile(directory, "photorec.log");
+            string session = RecoveryCatalog.SafeFile(directory, "photorec.ses");
+            if (EntryExists(session) || !File.Exists(log))
                 throw new IOException("Поиск PhotoRec прерван. Уже найденные файлы сохранены.");
 
             bool scanned = false, summarized = false;
+            uint declared = 0;
             string last = null;
-            foreach (string line in File.ReadLines(log, Encoding.UTF8))
+            foreach (string line in CompletionLines(log, cancel))
             {
                 cancel.ThrowIfCancellationRequested();
                 if (String.IsNullOrWhiteSpace(line)) continue;
@@ -179,10 +252,23 @@ namespace UsbRecovery
                     line.StartsWith("Syntax error ", StringComparison.Ordinal))
                     throw new IOException("PhotoRec сообщил об ошибке. Подробности в photorec.log.");
                 if (Pass.IsMatch(line)) { scanned = true; summarized = false; }
-                if (scanned && Total.IsMatch(line)) summarized = true;
+                if (line.StartsWith("Total:", StringComparison.Ordinal))
+                {
+                    Match total = Total.Match(line);
+                    if (!total.Success || !UInt32.TryParse(total.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out declared))
+                        throw new IOException("Недопустимое число найденных файлов в журнале PhotoRec.");
+                    summarized = scanned;
+                }
             }
             if (!summarized || last != "PhotoRec exited normally.")
                 throw new IOException("Полное завершение поиска не подтверждено журналом PhotoRec.");
+            int present = CountCandidates(directory, cancel);
+            // The upstream total counts successfully recovered files; thumbnails
+            // and kept broken files can make the actual output count larger.
+            // A smaller output inventory, however, cannot support completion.
+            if ((uint)present < declared)
+                throw new IOException("В папке PhotoRec меньше сохранённых файлов, чем подтверждено журналом. Полный поиск не подтверждён; имеющиеся файлы сохранены.");
+            return present;
         }
     }
 }

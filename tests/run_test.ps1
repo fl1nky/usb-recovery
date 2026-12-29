@@ -75,7 +75,15 @@ if ($LASTEXITCODE -ne 0) {
 }
 Copy-Item (Join-Path $repo "src\Recovery\app.config") "$exe.config" -Force
 
+# Fresh bounded fixture roots for standalone stress tests. Existing explicit
+# -TestArguments still overrides these defaults.
 $runArgs = @($repo)
+if ($TestName -eq 'RecoveryRangeAllocationTests') {
+    $runArgs = @(Join-Path $repo ('.build/range-' + [Guid]::NewGuid().ToString('N').Substring(0,8)))
+}
+if ($TestName -eq 'ResultsPreviewLayoutTests') {
+    $runArgs = @(Join-Path $repo '.build/performance-ui/preview-layout')
+}
 # Checkpoint suites take (root, fixtures). Generate the same fixtures the CI
 # harness makes, so a local run matches CI instead of failing on missing
 # arguments. The directory is owned by this runner and regenerated each time.

@@ -26,3 +26,9 @@
 - Prevent concurrent direct PhotoRec runs to the same output directory with an OS-exclusive lease through completion. Existing artifacts stay protected; cancellation/crash frees the handle. Exact native cursor continuation remains pending.
 - Added Rust differential, managed/native generated-image recovery parity, file evidence, PNG allocation, lazy-index and PhotoRec isolation regressions; see [JPEG entropy and measurements](docs/development/rust-jpeg-entropy.md).
 - Fixed an initial results-preview race before the window was ready to receive worker results. Verified image and Unicode text previews still require matching SHA256; regression tests also cover superseded selection and empty results.
+
+### Recovery correctness and bounded memory
+- Batch progressive JPEG AC-refinement checks with exact scalar parity; recover the tested disjoint ZIP member placement without inventing missing bytes.
+- Reduce shared range-publication allocations by 74% across 20 synthetic cycles, with exact restored bytes and stable post-collection managed samples; this is not a global memory-leak warranty.
+- Bind PhotoRec completion more strictly to observed output and make the results preview/list layout switchable without losing selection or export marks.
+- Added independent FAT16 exact-recovery controls and focused regression coverage. See [Wave 4 measurements and limitations](docs/development/wave4-recovery-validation.md). No full competitor comparison or release is claimed.

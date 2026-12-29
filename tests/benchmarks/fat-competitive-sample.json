@@ -1,0 +1,1437 @@
+{
+  "schema": 1,
+  "scope": "Generated FAT16 metadata, no real devices; optional raw PhotoRec PNG-only different scope",
+  "historical": {
+    "commit": "90b259499968b2d6f737d35041e56acbf8dfc3b1",
+    "source_manifest_sha256": "8af94612af05616f494179e26a7e08fd0e07c7cc36d0125d24f7e69a0bf706b7"
+  },
+  "current": {
+    "commit": "b9ac1f9bbbe3626936951e19ab2f841c8476d1ff",
+    "source_manifest_sha256": "541f85515d2c04e72015b31499595c87a941dd9d649fcfc32f180c5ba6c77461"
+  },
+  "photorec_sha256": "d75b9a6ff60f91479085a578aca518abb1cd7405f24506a61afa2f7e222147bf",
+  "worker_sha256": "f4a34415c45a6c050f1b32d8deb1f883b36e2f07dd16d1664d93f3c277e81632",
+  "generator_sha256": "cbd1572daa2c29120113ea11810619245c69e1baea58a3aa697bcf6173bf979e",
+  "images": [
+    {
+      "seed": 907,
+      "image_sha256": "235b1b6671cdf83dbc3d9933eb482c26a4a688824a141692f540662eda2d1c48",
+      "image_bytes": 8388608,
+      "ground_truth": [
+        {
+          "id": "deleted_png_contiguous",
+          "scope": "deleted-target",
+          "extension": ".png",
+          "size": 7026,
+          "sha256": "91d4593f32057f06b5c9b48ac372e1d462edeb751b31df1e2d13eb17c4668603",
+          "expected_extents": [
+            [
+              596992,
+              512
+            ],
+            [
+              597504,
+              512
+            ],
+            [
+              598016,
+              512
+            ],
+            [
+              598528,
+              512
+            ],
+            [
+              599040,
+              512
+            ],
+            [
+              599552,
+              512
+            ],
+            [
+              600064,
+              512
+            ],
+            [
+              600576,
+              512
+            ],
+            [
+              601088,
+              512
+            ],
+            [
+              601600,
+              512
+            ],
+            [
+              602112,
+              512
+            ],
+            [
+              602624,
+              512
+            ],
+            [
+              603136,
+              512
+            ],
+            [
+              603648,
+              370
+            ]
+          ]
+        },
+        {
+          "id": "deleted_bin_without_signature",
+          "scope": "deleted-target",
+          "extension": ".bin",
+          "size": 18013,
+          "sha256": "477a4424448680a64e7e0ab96f488980ad62df5a4ce1824b87969b50da78dc38",
+          "expected_extents": [
+            [
+              1723392,
+              512
+            ],
+            [
+              1723904,
+              512
+            ],
+            [
+              1724416,
+              512
+            ],
+            [
+              1724928,
+              512
+            ],
+            [
+              1725440,
+              512
+            ],
+            [
+              1725952,
+              512
+            ],
+            [
+              1726464,
+              512
+            ],
+            [
+              1726976,
+              512
+            ],
+            [
+              1727488,
+              512
+            ],
+            [
+              1728000,
+              512
+            ],
+            [
+              1728512,
+              512
+            ],
+            [
+              1729024,
+              512
+            ],
+            [
+              1729536,
+              512
+            ],
+            [
+              1730048,
+              512
+            ],
+            [
+              1730560,
+              512
+            ],
+            [
+              1731072,
+              512
+            ],
+            [
+              1731584,
+              512
+            ],
+            [
+              1732096,
+              512
+            ],
+            [
+              1732608,
+              512
+            ],
+            [
+              1733120,
+              512
+            ],
+            [
+              1733632,
+              512
+            ],
+            [
+              1734144,
+              512
+            ],
+            [
+              1734656,
+              512
+            ],
+            [
+              1735168,
+              512
+            ],
+            [
+              1735680,
+              512
+            ],
+            [
+              1736192,
+              512
+            ],
+            [
+              1736704,
+              512
+            ],
+            [
+              1737216,
+              512
+            ],
+            [
+              1737728,
+              512
+            ],
+            [
+              1738240,
+              512
+            ],
+            [
+              1738752,
+              512
+            ],
+            [
+              1739264,
+              512
+            ],
+            [
+              1739776,
+              512
+            ],
+            [
+              1740288,
+              512
+            ],
+            [
+              1740800,
+              512
+            ],
+            [
+              1741312,
+              93
+            ]
+          ]
+        },
+        {
+          "id": "deleted_png_retained_chain",
+          "scope": "deleted-target",
+          "extension": ".png",
+          "size": 7026,
+          "sha256": "232d1d03248e0d2a508e16d1d8029559adae84a8abe070d7827b29bfa1fdeef9",
+          "expected_extents": [
+            [
+              2696192,
+              512
+            ],
+            [
+              2697728,
+              512
+            ],
+            [
+              2699264,
+              512
+            ],
+            [
+              2700800,
+              512
+            ],
+            [
+              2702336,
+              512
+            ],
+            [
+              2703872,
+              512
+            ],
+            [
+              2705408,
+              512
+            ],
+            [
+              2706944,
+              512
+            ],
+            [
+              2708480,
+              512
+            ],
+            [
+              2710016,
+              512
+            ],
+            [
+              2711552,
+              512
+            ],
+            [
+              2713088,
+              512
+            ],
+            [
+              2714624,
+              512
+            ],
+            [
+              2716160,
+              370
+            ]
+          ]
+        },
+        {
+          "id": "live_png_control",
+          "scope": "live-control",
+          "extension": ".png",
+          "size": 7026,
+          "sha256": "5fbe458f11f6f68885dd147a340712c5ab939d3da739343d34cb23f4313caf1f",
+          "expected_extents": [
+            [
+              4129792,
+              512
+            ],
+            [
+              4130304,
+              512
+            ],
+            [
+              4130816,
+              512
+            ],
+            [
+              4131328,
+              512
+            ],
+            [
+              4131840,
+              512
+            ],
+            [
+              4132352,
+              512
+            ],
+            [
+              4132864,
+              512
+            ],
+            [
+              4133376,
+              512
+            ],
+            [
+              4133888,
+              512
+            ],
+            [
+              4134400,
+              512
+            ],
+            [
+              4134912,
+              512
+            ],
+            [
+              4135424,
+              512
+            ],
+            [
+              4135936,
+              512
+            ],
+            [
+              4136448,
+              370
+            ]
+          ]
+        }
+      ],
+      "historical": [
+        {
+          "expected": 3,
+          "exact": 3,
+          "missing": 0,
+          "exports": 3,
+          "off_target_exports": 0,
+          "unexpected_or_inexact": 0,
+          "known_live": 0,
+          "duplicates": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "output_bytes": 32065,
+          "files": [
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000001__LEAR.PNG",
+              "bytes": 7026,
+              "sha256": "91d4593f32057f06b5c9b48ac372e1d462edeb751b31df1e2d13eb17c4668603",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000002__ANDOM.BIN",
+              "bytes": 18013,
+              "sha256": "477a4424448680a64e7e0ab96f488980ad62df5a4ce1824b87969b50da78dc38",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/retained-fat-uncertain/000003__HAIN.PNG",
+              "bytes": 7026,
+              "sha256": "232d1d03248e0d2a508e16d1d8029559adae84a8abe070d7827b29bfa1fdeef9",
+              "classification": "exact-target"
+            }
+          ],
+          "records": [
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "uncertain",
+              "reason": "FAT chain retained but allocation is ambiguous; no known live owner; content not validated"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "skipped",
+              "reason": "cluster currently owned by a live file/directory"
+            }
+          ],
+          "seconds": 0.452243,
+          "peak_working_set_bytes": 31219712
+        },
+        {
+          "expected": 3,
+          "exact": 3,
+          "missing": 0,
+          "exports": 3,
+          "off_target_exports": 0,
+          "unexpected_or_inexact": 0,
+          "known_live": 0,
+          "duplicates": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "output_bytes": 32065,
+          "files": [
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000001__LEAR.PNG",
+              "bytes": 7026,
+              "sha256": "91d4593f32057f06b5c9b48ac372e1d462edeb751b31df1e2d13eb17c4668603",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000002__ANDOM.BIN",
+              "bytes": 18013,
+              "sha256": "477a4424448680a64e7e0ab96f488980ad62df5a4ce1824b87969b50da78dc38",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/retained-fat-uncertain/000003__HAIN.PNG",
+              "bytes": 7026,
+              "sha256": "232d1d03248e0d2a508e16d1d8029559adae84a8abe070d7827b29bfa1fdeef9",
+              "classification": "exact-target"
+            }
+          ],
+          "records": [
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "uncertain",
+              "reason": "FAT chain retained but allocation is ambiguous; no known live owner; content not validated"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "skipped",
+              "reason": "cluster currently owned by a live file/directory"
+            }
+          ],
+          "seconds": 0.4384242,
+          "peak_working_set_bytes": 30785536
+        },
+        {
+          "expected": 3,
+          "exact": 3,
+          "missing": 0,
+          "exports": 3,
+          "off_target_exports": 0,
+          "unexpected_or_inexact": 0,
+          "known_live": 0,
+          "duplicates": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "output_bytes": 32065,
+          "files": [
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000001__LEAR.PNG",
+              "bytes": 7026,
+              "sha256": "91d4593f32057f06b5c9b48ac372e1d462edeb751b31df1e2d13eb17c4668603",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000002__ANDOM.BIN",
+              "bytes": 18013,
+              "sha256": "477a4424448680a64e7e0ab96f488980ad62df5a4ce1824b87969b50da78dc38",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/retained-fat-uncertain/000003__HAIN.PNG",
+              "bytes": 7026,
+              "sha256": "232d1d03248e0d2a508e16d1d8029559adae84a8abe070d7827b29bfa1fdeef9",
+              "classification": "exact-target"
+            }
+          ],
+          "records": [
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "uncertain",
+              "reason": "FAT chain retained but allocation is ambiguous; no known live owner; content not validated"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "skipped",
+              "reason": "cluster currently owned by a live file/directory"
+            }
+          ],
+          "seconds": 0.4646012,
+          "peak_working_set_bytes": 30863360
+        }
+      ],
+      "current": [
+        {
+          "expected": 3,
+          "exact": 3,
+          "missing": 0,
+          "exports": 3,
+          "off_target_exports": 0,
+          "unexpected_or_inexact": 0,
+          "known_live": 0,
+          "duplicates": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "output_bytes": 32065,
+          "files": [
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000001__LEAR.PNG",
+              "bytes": 7026,
+              "sha256": "91d4593f32057f06b5c9b48ac372e1d462edeb751b31df1e2d13eb17c4668603",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000002__ANDOM.BIN",
+              "bytes": 18013,
+              "sha256": "477a4424448680a64e7e0ab96f488980ad62df5a4ce1824b87969b50da78dc38",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/retained-fat-uncertain/000003__HAIN.PNG",
+              "bytes": 7026,
+              "sha256": "232d1d03248e0d2a508e16d1d8029559adae84a8abe070d7827b29bfa1fdeef9",
+              "classification": "exact-target"
+            }
+          ],
+          "records": [
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "uncertain",
+              "reason": "FAT chain retained but allocation is ambiguous; no known live owner; content not validated"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "skipped",
+              "reason": "cluster currently owned by a live file/directory"
+            }
+          ],
+          "seconds": 0.4505559,
+          "peak_working_set_bytes": 31129600
+        },
+        {
+          "expected": 3,
+          "exact": 3,
+          "missing": 0,
+          "exports": 3,
+          "off_target_exports": 0,
+          "unexpected_or_inexact": 0,
+          "known_live": 0,
+          "duplicates": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "output_bytes": 32065,
+          "files": [
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000001__LEAR.PNG",
+              "bytes": 7026,
+              "sha256": "91d4593f32057f06b5c9b48ac372e1d462edeb751b31df1e2d13eb17c4668603",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000002__ANDOM.BIN",
+              "bytes": 18013,
+              "sha256": "477a4424448680a64e7e0ab96f488980ad62df5a4ce1824b87969b50da78dc38",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/retained-fat-uncertain/000003__HAIN.PNG",
+              "bytes": 7026,
+              "sha256": "232d1d03248e0d2a508e16d1d8029559adae84a8abe070d7827b29bfa1fdeef9",
+              "classification": "exact-target"
+            }
+          ],
+          "records": [
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "uncertain",
+              "reason": "FAT chain retained but allocation is ambiguous; no known live owner; content not validated"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "skipped",
+              "reason": "cluster currently owned by a live file/directory"
+            }
+          ],
+          "seconds": 0.5553804,
+          "peak_working_set_bytes": 30703616
+        },
+        {
+          "expected": 3,
+          "exact": 3,
+          "missing": 0,
+          "exports": 3,
+          "off_target_exports": 0,
+          "unexpected_or_inexact": 0,
+          "known_live": 0,
+          "duplicates": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "output_bytes": 32065,
+          "files": [
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000001__LEAR.PNG",
+              "bytes": 7026,
+              "sha256": "91d4593f32057f06b5c9b48ac372e1d462edeb751b31df1e2d13eb17c4668603",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000002__ANDOM.BIN",
+              "bytes": 18013,
+              "sha256": "477a4424448680a64e7e0ab96f488980ad62df5a4ce1824b87969b50da78dc38",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/retained-fat-uncertain/000003__HAIN.PNG",
+              "bytes": 7026,
+              "sha256": "232d1d03248e0d2a508e16d1d8029559adae84a8abe070d7827b29bfa1fdeef9",
+              "classification": "exact-target"
+            }
+          ],
+          "records": [
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "uncertain",
+              "reason": "FAT chain retained but allocation is ambiguous; no known live owner; content not validated"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "skipped",
+              "reason": "cluster currently owned by a live file/directory"
+            }
+          ],
+          "seconds": 0.4292468,
+          "peak_working_set_bytes": 30859264
+        }
+      ],
+      "photorec": {
+        "status": "elevation-required",
+        "winerror": 740
+      },
+      "historical_median_seconds": 0.452243,
+      "current_median_seconds": 0.4505559
+    },
+    {
+      "seed": 1121,
+      "image_sha256": "4b78010af6dbe046426dd458b19ec58240fa88c6e670c2d54bae8325f7757b27",
+      "image_bytes": 8388608,
+      "ground_truth": [
+        {
+          "id": "deleted_png_contiguous",
+          "scope": "deleted-target",
+          "extension": ".png",
+          "size": 7026,
+          "sha256": "a5ed6ef133523a8ceb2460f7f673f6ba33537f8231a5cf07faa85f43d95c706f",
+          "expected_extents": [
+            [
+              706560,
+              512
+            ],
+            [
+              707072,
+              512
+            ],
+            [
+              707584,
+              512
+            ],
+            [
+              708096,
+              512
+            ],
+            [
+              708608,
+              512
+            ],
+            [
+              709120,
+              512
+            ],
+            [
+              709632,
+              512
+            ],
+            [
+              710144,
+              512
+            ],
+            [
+              710656,
+              512
+            ],
+            [
+              711168,
+              512
+            ],
+            [
+              711680,
+              512
+            ],
+            [
+              712192,
+              512
+            ],
+            [
+              712704,
+              512
+            ],
+            [
+              713216,
+              370
+            ]
+          ]
+        },
+        {
+          "id": "deleted_bin_without_signature",
+          "scope": "deleted-target",
+          "extension": ".bin",
+          "size": 18013,
+          "sha256": "5ad67df63c556400695c3ec7595f1ba487b055a16da1d687ef72044fe74a8fb0",
+          "expected_extents": [
+            [
+              1832960,
+              512
+            ],
+            [
+              1833472,
+              512
+            ],
+            [
+              1833984,
+              512
+            ],
+            [
+              1834496,
+              512
+            ],
+            [
+              1835008,
+              512
+            ],
+            [
+              1835520,
+              512
+            ],
+            [
+              1836032,
+              512
+            ],
+            [
+              1836544,
+              512
+            ],
+            [
+              1837056,
+              512
+            ],
+            [
+              1837568,
+              512
+            ],
+            [
+              1838080,
+              512
+            ],
+            [
+              1838592,
+              512
+            ],
+            [
+              1839104,
+              512
+            ],
+            [
+              1839616,
+              512
+            ],
+            [
+              1840128,
+              512
+            ],
+            [
+              1840640,
+              512
+            ],
+            [
+              1841152,
+              512
+            ],
+            [
+              1841664,
+              512
+            ],
+            [
+              1842176,
+              512
+            ],
+            [
+              1842688,
+              512
+            ],
+            [
+              1843200,
+              512
+            ],
+            [
+              1843712,
+              512
+            ],
+            [
+              1844224,
+              512
+            ],
+            [
+              1844736,
+              512
+            ],
+            [
+              1845248,
+              512
+            ],
+            [
+              1845760,
+              512
+            ],
+            [
+              1846272,
+              512
+            ],
+            [
+              1846784,
+              512
+            ],
+            [
+              1847296,
+              512
+            ],
+            [
+              1847808,
+              512
+            ],
+            [
+              1848320,
+              512
+            ],
+            [
+              1848832,
+              512
+            ],
+            [
+              1849344,
+              512
+            ],
+            [
+              1849856,
+              512
+            ],
+            [
+              1850368,
+              512
+            ],
+            [
+              1850880,
+              93
+            ]
+          ]
+        },
+        {
+          "id": "deleted_png_retained_chain",
+          "scope": "deleted-target",
+          "extension": ".png",
+          "size": 7026,
+          "sha256": "46350dd1ac3f5243887ac6189b30c3643a0c7be98ae3793a806105ee0d676ac5",
+          "expected_extents": [
+            [
+              2805760,
+              512
+            ],
+            [
+              2807296,
+              512
+            ],
+            [
+              2808832,
+              512
+            ],
+            [
+              2810368,
+              512
+            ],
+            [
+              2811904,
+              512
+            ],
+            [
+              2813440,
+              512
+            ],
+            [
+              2814976,
+              512
+            ],
+            [
+              2816512,
+              512
+            ],
+            [
+              2818048,
+              512
+            ],
+            [
+              2819584,
+              512
+            ],
+            [
+              2821120,
+              512
+            ],
+            [
+              2822656,
+              512
+            ],
+            [
+              2824192,
+              512
+            ],
+            [
+              2825728,
+              370
+            ]
+          ]
+        },
+        {
+          "id": "live_png_control",
+          "scope": "live-control",
+          "extension": ".png",
+          "size": 7026,
+          "sha256": "ba38d90340ff6bd68e2c2220229f4e76c3c49d2f178bd5db7f986d9e9d06fa19",
+          "expected_extents": [
+            [
+              4239360,
+              512
+            ],
+            [
+              4239872,
+              512
+            ],
+            [
+              4240384,
+              512
+            ],
+            [
+              4240896,
+              512
+            ],
+            [
+              4241408,
+              512
+            ],
+            [
+              4241920,
+              512
+            ],
+            [
+              4242432,
+              512
+            ],
+            [
+              4242944,
+              512
+            ],
+            [
+              4243456,
+              512
+            ],
+            [
+              4243968,
+              512
+            ],
+            [
+              4244480,
+              512
+            ],
+            [
+              4244992,
+              512
+            ],
+            [
+              4245504,
+              512
+            ],
+            [
+              4246016,
+              370
+            ]
+          ]
+        }
+      ],
+      "historical": [
+        {
+          "expected": 3,
+          "exact": 3,
+          "missing": 0,
+          "exports": 3,
+          "off_target_exports": 0,
+          "unexpected_or_inexact": 0,
+          "known_live": 0,
+          "duplicates": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "output_bytes": 32065,
+          "files": [
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000001__LEAR.PNG",
+              "bytes": 7026,
+              "sha256": "a5ed6ef133523a8ceb2460f7f673f6ba33537f8231a5cf07faa85f43d95c706f",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000002__ANDOM.BIN",
+              "bytes": 18013,
+              "sha256": "5ad67df63c556400695c3ec7595f1ba487b055a16da1d687ef72044fe74a8fb0",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/retained-fat-uncertain/000003__HAIN.PNG",
+              "bytes": 7026,
+              "sha256": "46350dd1ac3f5243887ac6189b30c3643a0c7be98ae3793a806105ee0d676ac5",
+              "classification": "exact-target"
+            }
+          ],
+          "records": [
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "uncertain",
+              "reason": "FAT chain retained but allocation is ambiguous; no known live owner; content not validated"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "skipped",
+              "reason": "cluster currently owned by a live file/directory"
+            }
+          ],
+          "seconds": 0.4837571,
+          "peak_working_set_bytes": 30871552
+        },
+        {
+          "expected": 3,
+          "exact": 3,
+          "missing": 0,
+          "exports": 3,
+          "off_target_exports": 0,
+          "unexpected_or_inexact": 0,
+          "known_live": 0,
+          "duplicates": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "output_bytes": 32065,
+          "files": [
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000001__LEAR.PNG",
+              "bytes": 7026,
+              "sha256": "a5ed6ef133523a8ceb2460f7f673f6ba33537f8231a5cf07faa85f43d95c706f",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000002__ANDOM.BIN",
+              "bytes": 18013,
+              "sha256": "5ad67df63c556400695c3ec7595f1ba487b055a16da1d687ef72044fe74a8fb0",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/retained-fat-uncertain/000003__HAIN.PNG",
+              "bytes": 7026,
+              "sha256": "46350dd1ac3f5243887ac6189b30c3643a0c7be98ae3793a806105ee0d676ac5",
+              "classification": "exact-target"
+            }
+          ],
+          "records": [
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "uncertain",
+              "reason": "FAT chain retained but allocation is ambiguous; no known live owner; content not validated"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "skipped",
+              "reason": "cluster currently owned by a live file/directory"
+            }
+          ],
+          "seconds": 0.4563462,
+          "peak_working_set_bytes": 30842880
+        },
+        {
+          "expected": 3,
+          "exact": 3,
+          "missing": 0,
+          "exports": 3,
+          "off_target_exports": 0,
+          "unexpected_or_inexact": 0,
+          "known_live": 0,
+          "duplicates": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "output_bytes": 32065,
+          "files": [
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000001__LEAR.PNG",
+              "bytes": 7026,
+              "sha256": "a5ed6ef133523a8ceb2460f7f673f6ba33537f8231a5cf07faa85f43d95c706f",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000002__ANDOM.BIN",
+              "bytes": 18013,
+              "sha256": "5ad67df63c556400695c3ec7595f1ba487b055a16da1d687ef72044fe74a8fb0",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/retained-fat-uncertain/000003__HAIN.PNG",
+              "bytes": 7026,
+              "sha256": "46350dd1ac3f5243887ac6189b30c3643a0c7be98ae3793a806105ee0d676ac5",
+              "classification": "exact-target"
+            }
+          ],
+          "records": [
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "uncertain",
+              "reason": "FAT chain retained but allocation is ambiguous; no known live owner; content not validated"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "skipped",
+              "reason": "cluster currently owned by a live file/directory"
+            }
+          ],
+          "seconds": 0.4893936,
+          "peak_working_set_bytes": 30715904
+        }
+      ],
+      "current": [
+        {
+          "expected": 3,
+          "exact": 3,
+          "missing": 0,
+          "exports": 3,
+          "off_target_exports": 0,
+          "unexpected_or_inexact": 0,
+          "known_live": 0,
+          "duplicates": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "output_bytes": 32065,
+          "files": [
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000001__LEAR.PNG",
+              "bytes": 7026,
+              "sha256": "a5ed6ef133523a8ceb2460f7f673f6ba33537f8231a5cf07faa85f43d95c706f",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000002__ANDOM.BIN",
+              "bytes": 18013,
+              "sha256": "5ad67df63c556400695c3ec7595f1ba487b055a16da1d687ef72044fe74a8fb0",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/retained-fat-uncertain/000003__HAIN.PNG",
+              "bytes": 7026,
+              "sha256": "46350dd1ac3f5243887ac6189b30c3643a0c7be98ae3793a806105ee0d676ac5",
+              "classification": "exact-target"
+            }
+          ],
+          "records": [
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "uncertain",
+              "reason": "FAT chain retained but allocation is ambiguous; no known live owner; content not validated"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "skipped",
+              "reason": "cluster currently owned by a live file/directory"
+            }
+          ],
+          "seconds": 0.4854221,
+          "peak_working_set_bytes": 30797824
+        },
+        {
+          "expected": 3,
+          "exact": 3,
+          "missing": 0,
+          "exports": 3,
+          "off_target_exports": 0,
+          "unexpected_or_inexact": 0,
+          "known_live": 0,
+          "duplicates": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "output_bytes": 32065,
+          "files": [
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000001__LEAR.PNG",
+              "bytes": 7026,
+              "sha256": "a5ed6ef133523a8ceb2460f7f673f6ba33537f8231a5cf07faa85f43d95c706f",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000002__ANDOM.BIN",
+              "bytes": 18013,
+              "sha256": "5ad67df63c556400695c3ec7595f1ba487b055a16da1d687ef72044fe74a8fb0",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/retained-fat-uncertain/000003__HAIN.PNG",
+              "bytes": 7026,
+              "sha256": "46350dd1ac3f5243887ac6189b30c3643a0c7be98ae3793a806105ee0d676ac5",
+              "classification": "exact-target"
+            }
+          ],
+          "records": [
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "uncertain",
+              "reason": "FAT chain retained but allocation is ambiguous; no known live owner; content not validated"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "skipped",
+              "reason": "cluster currently owned by a live file/directory"
+            }
+          ],
+          "seconds": 0.4421144,
+          "peak_working_set_bytes": 30740480
+        },
+        {
+          "expected": 3,
+          "exact": 3,
+          "missing": 0,
+          "exports": 3,
+          "off_target_exports": 0,
+          "unexpected_or_inexact": 0,
+          "known_live": 0,
+          "duplicates": 0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "output_bytes": 32065,
+          "files": [
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000001__LEAR.PNG",
+              "bytes": 7026,
+              "sha256": "a5ed6ef133523a8ceb2460f7f673f6ba33537f8231a5cf07faa85f43d95c706f",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/contiguous-guess/000002__ANDOM.BIN",
+              "bytes": 18013,
+              "sha256": "5ad67df63c556400695c3ec7595f1ba487b055a16da1d687ef72044fe74a8fb0",
+              "classification": "exact-target"
+            },
+            {
+              "path": "filesystem/files/volume-001-FAT16/retained-fat-uncertain/000003__HAIN.PNG",
+              "bytes": 7026,
+              "sha256": "46350dd1ac3f5243887ac6189b30c3643a0c7be98ae3793a806105ee0d676ac5",
+              "classification": "exact-target"
+            }
+          ],
+          "records": [
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "contiguous-guess",
+              "status": "uncertain",
+              "reason": "FAT chain erased; consecutive free clusters assumed; fragmentation cannot be reconstructed"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "uncertain",
+              "reason": "FAT chain retained but allocation is ambiguous; no known live owner; content not validated"
+            },
+            {
+              "method": "retained-fat-uncertain",
+              "status": "skipped",
+              "reason": "cluster currently owned by a live file/directory"
+            }
+          ],
+          "seconds": 0.4891645,
+          "peak_working_set_bytes": 30773248
+        }
+      ],
+      "photorec": {
+        "status": "elevation-required",
+        "winerror": 740
+      },
+      "historical_median_seconds": 0.4837571,
+      "current_median_seconds": 0.4854221
+    }
+  ],
+  "limitations": {
+    "physical_devices": false,
+    "historical_and_current_scope": "FAT metadata-only, all direct calls passed",
+    "photorec": "verified local executable and runtime DLLs; OS returned elevation-required; no execution, no score",
+    "timings": "exploratory wall time inside stage including output and fsync; concurrent development workload, fresh processes and warm image cache; no read-transfer counters"
+  }
+}

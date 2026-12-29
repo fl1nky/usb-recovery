@@ -13,17 +13,25 @@ on:
       - 'tests/JpegEntropyRustRecoveryTests.py'
       - 'tests/JpegEntropyPhotoReplay.py'
       - 'tests/JpegLazyMarkerTests.py'
+      - 'tests/JpegProgressiveRefinementBatchTests.py'
       - 'tests/ExtraPhotoPngAllocationTests.cs'
       - 'tests/PhotoRecOutputIsolationTests.cs'
+      - 'tests/PhotoRecCompletionBindingTests.cs'
       - 'src/Recovery/Recovery/Results/FileEvidence.cs'
       - 'tests/EmbeddedPhotoEvidenceTests.cs'
       - 'src/Recovery/Recovery/Engines/ExtraPhotoSearch.cs'
       - 'src/Recovery/Recovery/RecoveryMappedFilePublisher.cs'
+      - 'src/Recovery/Recovery/RecoveryRangeOutput.cs'
+      - 'src/Recovery/Recovery/Engines/FragmentedZipRecovery.Checkpoints.cs'
+      - 'tests/FragmentedZipAliasPlacementTests.cs'
+      - 'tests/RecoveryRangeAllocationTests.cs'
+      - 'tests/run_test.ps1'
       - 'src/Recovery/UI/**'
       - 'helpers/recovery_engine/jpeg_sector_runs.py'
       - 'scripts/test-rust-signature-scan.ps1'
       - 'tests/ExtraPhotoCandidateTests.cs'
       - 'tests/AdaptiveRecoveryUiTests.cs'
+      - 'tests/ResultsPreviewLayoutTests.cs'
       - 'tests/UxQualityTests.cs'
       - 'tests/JpegSparseSectorTests.py'
       - 'tests/MappedFilePublisherAllocationTests.cs'
@@ -84,8 +92,11 @@ jobs:
           ./tests/run_test.ps1 FastVectorScannerTests
           ./tests/run_test.ps1 SqliteCarverTests
           ./tests/run_test.ps1 SqliteCarverAllocationTests
+          ./tests/run_test.ps1 RecoveryRangeAllocationTests
+          ./tests/run_test.ps1 FragmentedZipAliasPlacementTests
           ./tests/run_test.ps1 PhotoRecLifecycleTests
           ./tests/run_test.ps1 PhotoRecOutputIsolationTests
+          ./tests/run_test.ps1 PhotoRecCompletionBindingTests
           ./tests/run_test.ps1 EmbeddedPhotoEvidenceTests
           ./tests/run_test.ps1 ExtraPhotoPngAllocationTests -TestArguments @((Join-Path (Get-Location) ('.build/png-' + [guid]::NewGuid().ToString('N'))))
           python tests/JpegShiftedRestartTests.py -v
@@ -98,6 +109,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Sparse JPEG regression failed' }
           python tests/JpegLazyMarkerTests.py -v
           if ($LASTEXITCODE -ne 0) { throw 'Lazy JPEG marker regression failed' }
+          python tests/JpegProgressiveRefinementBatchTests.py
+          if ($LASTEXITCODE -ne 0) { throw 'Progressive JPEG refinement parity failed' }
           ./tests/run_test.ps1 ExtraPhotoCandidateTests
   rust-production-parity:
     runs-on: windows-2025
@@ -143,3 +156,4 @@ jobs:
         run: |
           ./tests/run_test.ps1 AdaptiveRecoveryUiTests -TestArguments @((Join-Path (Get-Location) '.build/performance-ui/shots'))
           ./tests/run_test.ps1 UxQualityTests -TestArguments @((Join-Path (Get-Location) '.build/performance-ui/legacy'))
+          ./tests/run_test.ps1 ResultsPreviewLayoutTests
