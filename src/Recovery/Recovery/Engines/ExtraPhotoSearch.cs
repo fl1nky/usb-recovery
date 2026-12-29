@@ -158,6 +158,7 @@ namespace UsbRecovery
                 if (journal.Enabled && !journal.Resumed) journal.Save(state);
                 byte[] block = new byte[blockBytes + 7];
                 var candidates = new PhotoCandidateScanner();
+                PngScratch pngScratch = null;
                 while (!state.Complete && state.Position < scan.Length)
                 {
                     cancel.ThrowIfCancellationRequested();
@@ -169,7 +170,14 @@ namespace UsbRecovery
                     candidates.Visit(block, length, limit, cancel, (i, jpeg) =>
                     {
                         long offset = state.Position + i;
-                        long end = jpeg ? JpegEnd(parser, offset, cancel) : PngEnd(parser, offset, cancel);
+                        // Candidates are visited synchronously. Keep PNG scratch local
+                        // to this recovery invocation; no shared state across workers.
+                        long end;
+                        if (jpeg) end = JpegEnd(parser, offset, cancel);
+                        else {
+                            if (pngScratch == null) pngScratch = new PngScratch();
+                            end = PngEnd(parser, offset, cancel, pngScratch);
+                        }
                         if (end <= offset) return;
                         if (ledger.Records.Count + pending.Count >= 100000)
                         {
@@ -270,11 +278,21 @@ namespace UsbRecovery
         static int ReadBig16(Stream stream) { int a = stream.ReadByte(), b = stream.ReadByte(); return a < 0 || b < 0 ? -1 : (a << 8) | b; }
         static uint ReadBig32(byte[] bytes, int offset) { return ((uint)bytes[offset] << 24) | ((uint)bytes[offset + 1] << 16) | ((uint)bytes[offset + 2] << 8) | bytes[offset + 3]; }
 
-        static long PngEnd(FileStream stream, long start, CancellationToken cancel)
+        sealed class PngScratch
+        {
+            internal readonly byte[] Header = new byte[8], Expected = new byte[4];
+            byte[] chunk;
+            internal byte[] Chunk
+            {
+                get { if (chunk == null) chunk = new byte[65536]; return chunk; }
+            }
+        }
+
+        static long PngEnd(FileStream stream, long start, CancellationToken cancel, PngScratch scratch)
         {
             stream.Position = start + 8;
             long limit = Math.Min(stream.Length, start + MaximumPhoto);
-            byte[] header = new byte[8], chunk = new byte[65536], expected = new byte[4];
+            byte[] header = scratch.Header, expected = scratch.Expected;
             bool first = true, data = false;
             int chunks = 0;
             while (stream.Position + 12 <= limit && chunks++ < 100000)
@@ -293,6 +311,9 @@ namespace UsbRecovery
                 while (remaining > 0)
                 {
                     cancel.ThrowIfCancellationRequested();
+                    // Only allocate the body scratch after validating the chunk
+                    // header. ReadExact replaces every byte that the CRC consumes.
+                    byte[] chunk = scratch.Chunk;
                     int count = (int)Math.Min((uint)chunk.Length, remaining);
                     if (!ReadExact(stream, chunk, count)) return -1;
                     if (first)

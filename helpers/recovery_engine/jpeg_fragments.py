@@ -324,6 +324,26 @@ def entropy(raw, blocks, mcus, checkpoint=None):
         raise InvalidJpeg("jpeg_entropy_padding_or_count")
 
 
+def _native_entropy_plan(blocks):
+    # Optional module: older helper bundles and Python-only platforms continue
+    # unchanged. Only complete baseline intervals can use the native plan.
+    try:
+        from jpeg_entropy_native import prepare
+    except ImportError:
+        return None
+    return prepare(blocks)
+
+
+def _complete_entropy(raw, blocks, mcus, plan):
+    verdict = plan.validate(raw, mcus) if plan is not None else None
+    if verdict is None:
+        entropy(raw, blocks, mcus)
+    elif not verdict:
+        # Used only in callers that catch InvalidJpeg as a rejected hypothesis.
+        # Detailed Python errors remain unchanged for direct/partial checks.
+        raise InvalidJpeg("jpeg_entropy_native_invalid")
+
+
 def prefix_checkpoint(raw, blocks, mcus, checkpoint=None):
     """Cache a full-block boundary before the physical cut, not guessed bits."""
     bits = Bits(raw)
@@ -404,6 +424,7 @@ def restart_paths(assembler, frame, markers):
             assembler.skipped["jpeg_start_limit"] += 1
             return []
     candidate_starts = sorted(candidate_starts)
+    native_plan = _native_entropy_plan(frame["blocks"])
 
     def interval(start, count):
         nonlocal decoded
@@ -423,7 +444,7 @@ def restart_paths(assembler, frame, markers):
             raise InvalidJpeg("jpeg_entropy_search_incomplete")
         raw = assembler.read(start, end - start)
         try:
-            entropy(raw[:-2], frame["blocks"], count)
+            _complete_entropy(raw[:-2], frame["blocks"], count, native_plan)
         except InvalidJpeg:
             cache[key] = None
             return None
@@ -492,11 +513,12 @@ def has_contiguous_baseline(assembler, frame, markers):
     """Recognize the intact baseline files already owned by ordinary carving."""
     ends = sorted({end for _, end, marker in markers if marker == 0xd9})
     start, prefix = frame["prefix"]
+    native_plan = _native_entropy_plan(frame["blocks"])
     for end in ends:
         if frame["scan"] < end <= start + MAX_SINGLE_GAP_FILE:
             raw = assembler.read(start, end - start)
             try:
-                entropy(raw[len(prefix):-2], frame["blocks"], frame["mcus"])
+                _complete_entropy(raw[len(prefix):-2], frame["blocks"], frame["mcus"], native_plan)
                 if assembler.decode(raw, "JPEG"):
                     return True
             except InvalidJpeg:
@@ -1555,12 +1577,22 @@ def recover_jpegs(assembler):
     """Yield (recipe, status, note); publication remains with the caller."""
     if not assembler.jpeg_starts:
         return
-    markers = marker_index(assembler, ALL_MARKERS)
-    if markers is None:
-        return
+    markers, baseline_markers = None, None
     for start in assembler.jpeg_starts:
         try:
             frame = header(assembler, start, allow_progressive=True)
+        except InvalidJpeg as error:
+            assembler.skipped[str(error)] += 1
+            continue
+        if markers is None:
+            # The index is shared by all viable frames. Malformed SOIs do not
+            # require a full-image pass. Keep this outside the per-frame error
+            # handler: source errors/cancellation must not advance the valid
+            # frame cursor or register an incomplete scan as an empty index.
+            markers = marker_index(assembler, ALL_MARKERS)
+            if markers is None:
+                return
+        try:
             if frame["progressive"]:
                 recipes = progressive_paths(assembler, frame, markers)
                 if not recipes:
@@ -1574,7 +1606,8 @@ def recover_jpegs(assembler):
                            ("A surviving EOI is physically adjacent to the last verified scan/metadata island. Spectral coverage or successive precision is partial; absent scans are not synthesized and this is not a complete-precision image. " if partial else "") +
                            "Progressive Huffman DC/AC first/refine scans, spectral progression, exact MCU/EOBRUN counts, RST sequence, padding and decoding agree for a unique minimum-jump path in the bounded scan/restart search or one sector split per interval fallback. Original bytes and physical extents are preserved; ownership, integrity and deletion are not authenticated.")
                 continue
-            baseline_markers = [marker for marker in markers if marker[2] == 0xd9 or 0xd0 <= marker[2] <= 0xd7]
+            if baseline_markers is None:
+                baseline_markers = [marker for marker in markers if marker[2] == 0xd9 or 0xd0 <= marker[2] <= 0xd7]
             if not frame["interval"]:
                 if has_contiguous_baseline(assembler, frame, baseline_markers):
                     continue

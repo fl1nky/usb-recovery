@@ -18,3 +18,10 @@
 - Reduced allocations of the mapped output publisher by 59.5% on a new copy and 62.2% on resume in bounded synthetic tests, keeping checkpoint and data hashes unchanged.
 - Reworked adaptive recovery layout, method descriptions and status/log/result accessibility. New viewport tests and the existing UX suite pass; actual OS-level DPI testing remains pending.
 - Published the measured bottleneck profile and the [competitive recovery roadmap](docs/development/competitive-recovery-roadmap.md). Added Rust and UI parity jobs; no full portable/device comparison or release yet.
+### JPEG reconstruction and resource safety
+- Added opt-in Rust baseline Huffman interval verification with Python fallback. The isolated kernel measured 92–102× faster than Python; a paired synthetic split-JPEG reconstruction phase improved 4.22× with identical output hashes, ranges, budgets and read counts. Progressive and partial-checkpoint verification still use Python.
+- Build the shared JPEG marker index lazily: 16→8 MiB secondary reads for 64 malformed headers in an 8 MiB image, with the original initial index and viable candidates unchanged.
+- Reuse one lazy PNG CRC buffer, cutting additional managed allocations on 64 false headers by about 97%; exact valid PNG output and corrupt/truncated rejection preserved.
+- Bind marker/CRC-based embedded photo evidence to the observed candidate SHA and size, without suggesting proof of the original file.
+- Prevent concurrent direct PhotoRec runs to the same output directory with an OS-exclusive lease through completion. Existing artifacts stay protected; cancellation/crash frees the handle. Exact native cursor continuation remains pending.
+- Added Rust differential, managed/native generated-image recovery parity, file evidence, PNG allocation, lazy-index and PhotoRec isolation regressions; see [JPEG entropy and measurements](docs/development/rust-jpeg-entropy.md).

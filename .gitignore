@@ -149,3 +149,4 @@
 !/tests/NativeSignatureAbiStub.c
 # Rust build caches are never committed.
 /src/Recovery.Native/rust-signature-scan/target/
+/src/Recovery.Native/rust-jpeg-entropy/target/

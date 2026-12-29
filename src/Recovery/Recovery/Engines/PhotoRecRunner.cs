@@ -55,6 +55,24 @@ namespace UsbRecovery
             return "\"" + path + "\"";
         }
 
+        // The pipeline has its own overarching run lock, but RecoveryCore.Recover
+        // is also called directly. Serialize specifically the PhotoRec output
+        // preflight, worker lifetime and final log/candidate verification. Keep the
+        // empty file: the exclusive OS handle, not its existence, is the lease,
+        // so an owner crash cannot strand an otherwise empty output directory.
+        private static FileStream AcquireOutputLease(string directory)
+        {
+            string path = RecoveryCatalog.SafeFile(directory, "photorec-run.lock");
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException error)
+            {
+                throw new IOException("В этой папке уже выполняется PhotoRec либо файл блокировки недоступен. Дождись завершения текущего поиска.", error);
+            }
+        }
+
         internal static int Run(string image, string directory, bool deep, RecoveryOptions options,
             CancellationToken cancel, Action<int> progress)
         {
@@ -65,19 +83,23 @@ namespace UsbRecovery
             directory = Path.GetFullPath(directory);
             if (image.StartsWith(@"\\.\") || image.StartsWith(@"\\?\") || !File.Exists(image))
                 throw new IOException("Для поиска нужна обычная непустая копия usb.dd.");
-            if (RecoveryStageFiles.Paths(directory, "photorec").Any())
-                throw new IOException("В папке уже есть данные PhotoRec. Открой сохранённый поиск или выбери новую папку.");
-
-            var start = new ProcessStartInfo(RecoveryCore.ToolPath, Arguments(image, directory, deep, options)) {
-                UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory,
-                RedirectStandardOutput = true, RedirectStandardError = true
-            };
-            // Cygwin must preserve quoted Unicode paths as individual arguments.
-            start.EnvironmentVariables["CYGWIN"] = "noglob";
-            start.EnvironmentVariables["LANG"] = start.EnvironmentVariables["LC_ALL"] = "C.UTF-8";
+            // Acquire the source read lease before opening anything writable in
+            // the destination (including a preexisting lock-file alias).
             using (var source = new FileStream(image, FileMode.Open, FileAccess.Read, FileShare.Read))
+            using (var destination = AcquireOutputLease(directory))
             {
+                cancel.ThrowIfCancellationRequested();
                 if (source.Length == 0) throw new IOException("Образ пуст.");
+                if (RecoveryStageFiles.Paths(directory, "photorec").Any())
+                    throw new IOException("В папке уже есть данные PhotoRec. Открой сохранённый поиск или выбери новую папку.");
+
+                var start = new ProcessStartInfo(RecoveryCore.ToolPath, Arguments(image, directory, deep, options)) {
+                    UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory,
+                    RedirectStandardOutput = true, RedirectStandardError = true
+                };
+                // Cygwin must preserve quoted Unicode paths as individual arguments.
+                start.EnvironmentVariables["CYGWIN"] = "noglob";
+                start.EnvironmentVariables["LANG"] = start.EnvironmentVariables["LC_ALL"] = "C.UTF-8";
                 RecoveryCore.CheckRecoveryReserve(directory);
                 using (var job = ProcessJob.ForLifetimeOnly())
                 using (var process = StartImageScanner(start))
@@ -118,9 +140,9 @@ namespace UsbRecovery
                         }
                     }
                 }
+                VerifyCompletion(directory, cancel);
+                return CountCandidates(directory, cancel);
             }
-            VerifyCompletion(directory, cancel);
-            return CountCandidates(directory, cancel);
         }
 
         static int CountCandidates(string directory, CancellationToken cancel)

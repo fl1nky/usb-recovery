@@ -1,0 +1,23 @@
+{
+  "cases": 3904,
+  "accepted": 375,
+  "stuffed_generated": 267,
+  "bench": [
+    {
+      "name": "zero",
+      "bytes": 8192,
+      "blocks": 32768,
+      "python_ms": 92.3838333352857,
+      "rust_ms": 0.9076999995158985,
+      "speedup": 101.77793696657106
+    },
+    {
+      "name": "mixed",
+      "bytes": 18191,
+      "blocks": 2400,
+      "python_ms": 63.54263333196286,
+      "rust_ms": 0.69203333259793,
+      "speedup": 91.82019180119609
+    }
+  ]
+}

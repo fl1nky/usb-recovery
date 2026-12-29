@@ -168,7 +168,24 @@ namespace UsbRecovery
             if(map!=null&&Number(map,"unreadBytes",-1)!=result.Unread.Sum(x=>x.Length))result.Unread.Clear();
             result.readMapBound=result.sourceBytes.HasValue&&map!=null&&Number(map,"size",-1)==result.sourceBytes.Value&&Number(map,"copied",-1)==result.sourceBytes.Value&&Value(map,"status")=="complete_with_read_errors"&&result.Unread.Count>0&&result.Unread.All(range=>range.Offset<=result.sourceBytes.Value-range.Length);
             foreach(var row in Rows(Read(root,"container-search.json"),"files"))result.Add(Value(row,"path"),Number(row,"offset",-1),Number(row,"bytes"),"container");
-            foreach(var row in Rows(Read(root,"extra-photo-search.json"),"files"))result.Add(Value(row,"path"),Number(row,"offset",-1),Number(row,"size"),"embedded_photo");
+            foreach(var row in Rows(Read(root,"extra-photo-search.json"),"files")){
+                string path=Value(row,"path"),sha=Value(row,"sha256"),check=Value(row,"check");
+                long offset=Number(row,"offset",-1),size=Number(row,"size");
+                result.Add(path,offset,size,"embedded_photo");
+                // Legacy manifests retain their reported range, but no current-byte
+                // proof. New manifests bind only the reported structural check to
+                // the observed extraction, never to an unknown original photo.
+                if(String.IsNullOrEmpty(path)||offset<0||size<=0||offset>Int64.MaxValue-size||
+                    !ValidSha(sha)||Value(row,"method")!="byte-offset-structural")continue;
+                EvidenceEntry proof;
+                if(!result.entries.TryGetValue(path.Replace('\\','/'),out proof)||proof.Kind!="embedded_photo")continue;
+                if(path.EndsWith(".jpg",StringComparison.OrdinalIgnoreCase)&&check=="JPEG markers and EOI")
+                    proof.VerificationStatus="embedded_jpeg_markers";
+                else if(path.EndsWith(".png",StringComparison.OrdinalIgnoreCase)&&check=="PNG chunks and CRC32")
+                    proof.VerificationStatus="embedded_png_chunks_crc";
+                else continue;
+                proof.VerifiedSha256=sha.ToLowerInvariant();proof.VerifiedBytes=size;
+            }
             foreach(string manifest in new[]{"fragmented-photo-search.json","fragmented-media.json"}){
             var mediaReport=Read(root,manifest);
             foreach(var row in Rows(mediaReport,"Files")){
@@ -426,6 +443,18 @@ namespace UsbRecovery
             if(record!=null&&(record.Kind=="apfs_snapshot"||record.Kind=="apfs_checkpoint"||record.Kind=="apfs_referenced_file")){if(record.Components!=null&&record.Components.Count>0){item.Name=record.Components[record.Components.Count-1];int dot=item.Name.LastIndexOf('.');item.Extension=dot>=0?item.Name.Substring(dot):"";item.Category=RecoveryCatalog.Category(item.Extension);}item.Method=record.Kind=="apfs_checkpoint"?"APFS · предыдущее состояние":record.Kind=="apfs_snapshot"?"APFS · снимок":"APFS · файл";item.Status=record.Kind=="apfs_referenced_file"?"Сохранившийся файл APFS":"Предыдущая версия APFS";item.Note="Файл прочитан по сохранившейся записи APFS; факт удаления не устанавливается. Снимок, том и запись приведены в происхождении. SHA256 удостоверяет полученные байты, а не исходную полноту.";item.IntegrityDetail+=" "+record.PathEvidence+"; физическая карта блоков не установлена.";}
             if(record!=null&&record.Kind=="reassembled_zip")item.IntegrityDetail+=" ZIP собран из раздельных записей; проверены размеры и CRC элементов. Исходное имя, факт удаления и подлинность содержимого неизвестны.";
             if(record!=null&&(record.Note=="partial"||record.Note=="partial_candidate"||record.Kind=="ntfs_record"&&record.VerificationStatus=="partial_candidate")){item.Quality="partial";item.QualityLabel="Восстановлена часть файла";item.IntegrityDetail+=" Карта метаданных показывает неполное восстановление; открытие файла не доказывает полноту.";}
+            if(record!=null&&record.Kind=="embedded_photo"){
+                bool jpeg=record.VerificationStatus=="embedded_jpeg_markers",png=record.VerificationStatus=="embedded_png_chunks_crc";
+                if((jpeg||png)&&record.VerifiedBytes==item.Bytes&&String.Equals(record.VerifiedSha256,item.Sha256,StringComparison.OrdinalIgnoreCase)){
+                    if(!PreserveProblem(item)){
+                        item.Status="Кандидат по структуре";
+                        if(item.Quality=="decoded")item.QualityLabel="Декодируется; полнота неизвестна";
+                        else {item.Quality="structural_candidate";item.QualityLabel=jpeg?"Маркеры JPEG и EOI":"Чанки PNG и CRC";}
+                    }
+                    item.IntegrityDetail+=" Отчёт извлечения: "+(jpeg?"проверены маркеры JPEG и EOI.":"проверены чанки PNG и CRC32.")+
+                        " SHA256 совпал с извлечённым кандидатом, не с исходным оригиналом. Полнота, исходное содержание и факт удаления не установлены.";
+                }else item.IntegrityDetail+=" Старый или неполный отчёт не связывает структурную проверку фотографии с её текущим SHA256.";
+            }
             if(record!=null&&record.Kind=="reassembled_media_candidate"){
                 item.Method="Сборка разрозненных медиа";item.Status="Кандидат сборки";
                 if(!PreserveProblem(item)){item.Quality="structural_candidate";item.QualityLabel="Структура согласована";}
