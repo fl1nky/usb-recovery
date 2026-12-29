@@ -6,6 +6,14 @@ public static class UxQualityTests
     static T Field<T>(object value,string name)where T:class{return value.GetType().GetField(name,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(value)as T;}
     static IEnumerable<Control> Children(Control p){foreach(Control c in p.Controls){yield return c;foreach(Control x in Children(c))yield return x;}}
     static void Pump(){for(int i=0;i<8;i++){Application.DoEvents();Thread.Sleep(15);}}
+    // Preview performs real I/O, SHA256 and decoding on a worker; wait for its
+    // actual completion, not a CPU-specific number of message-loop iterations.
+    static void Until(Func<bool> ready,Func<string> status,string name)
+    {
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        while(!ready()&&clock.ElapsedMilliseconds<10000){Application.DoEvents();Thread.Sleep(15);}
+        Check(ready(),name+" · актуальное состояние: "+status());
+    }
     static void Show(Form form){form.StartPosition=FormStartPosition.Manual;form.Location=new Point(-20000,-20000);form.ShowInTaskbar=false;form.Show();Pump();}
     static void Shot(Form form,string name){using(var bitmap=new Bitmap(form.Width,form.Height)){form.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));bitmap.Save(Path.Combine(root,name+".png"),ImageFormat.Png);}}
     static string Hash(string path){using(var stream=File.OpenRead(path))using(var hash=SHA256.Create())return BitConverter.ToString(hash.ComputeHash(stream)).Replace("-","");}
@@ -31,10 +39,31 @@ public static class UxQualityTests
     static void ResultsUi(string directory)
     {
         using(var form=new RecoveryFilesForm(directory)){
-            Show(form);var grid=Field<DataGridView>(form,"grid");var query=Field<TextBox>(form,"query");var method=Field<ComboBox>(form,"method");var quality=Field<ComboBox>(form,"quality");var all=Field<CheckBox>(form,"all");var selected=Field<HashSet<string>>(form,"selected");Check(grid.Rows.Count==100,"paged results default 100");Pump();Check(Field<PictureBox>(form,"previewImage").Image!=null,"verified image preview loaded");Shot(form,"UX-results");method.SelectedItem="NTFS";Pump();Check(grid.Rows.Cast<DataGridViewRow>().All(x=>((RecoveredItem)x.Tag).Method=="NTFS"),"method filter applies");quality.SelectedItem="Требует проверки";Pump();Check(grid.Rows.Cast<DataGridViewRow>().All(x=>((RecoveredItem)x.Tag).QualityLabel=="Требует проверки"),"quality filter applies");all.Checked=true;int previous=selected.Count;Check(previous>0,"select all filtered across pages");query.Text="невозможный запрос";Pump();Check(grid.Rows.Count==0&&selected.Count==previous&&!String.IsNullOrEmpty(Field<Label>(form,"feedback").Text),"empty filter state preserves selection");query.Clear();method.SelectedIndex=quality.SelectedIndex=0;Pump();Check(selected.Count==previous,"selection preserved across filter clear");
-            var click=new DataGridViewCellMouseEventArgs(3,-1,0,0,new MouseEventArgs(MouseButtons.Left,1,0,0,0));typeof(DataGridView).GetMethod("OnColumnHeaderMouseClick",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(grid,new object[]{click});Pump();var rows=grid.Rows.Cast<DataGridViewRow>().Select(x=>((RecoveredItem)x.Tag).Bytes).ToArray();Check(rows.SequenceEqual(rows.OrderBy(x=>x)),"numeric ascending sort");typeof(DataGridView).GetMethod("OnColumnHeaderMouseClick",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(grid,new object[]{click});Pump();rows=grid.Rows.Cast<DataGridViewRow>().Select(x=>((RecoveredItem)x.Tag).Bytes).ToArray();Check(rows.SequenceEqual(rows.OrderByDescending(x=>x)),"numeric descending sort");Field<Button>(form,"next").PerformClick();Pump();long nextMaximum=((RecoveredItem)grid.Rows[0].Tag).Bytes;Check(nextMaximum<=rows.Last(),"sort order applies across pages");query.Text="Рецепт-001";Pump();Check(grid.Rows.Count==1&&Field<TextBox>(form,"previewText").Text.Contains("Рецепт 1"),"Unicode plain-text preview loaded");form.ClientSize=new Size(900,650);Pump();Check(!form.HorizontalScroll.Visible,"minimum result layout does not scroll whole window");Check(form.RectangleToClient(quality.RectangleToScreen(quality.ClientRectangle)).Right<form.ClientSize.Width,"quality filter fits minimum window");Check(form.RectangleToClient(Field<Button>(form,"stop").RectangleToScreen(Field<Button>(form,"stop").ClientRectangle)).Right<form.ClientSize.Width,"export controls fit minimum window");Shot(form,"UX-results-compact");form.Hide();
+            Check(Field<CancellationTokenSource>(form,"previewCancellation")==null,
+                "constructor must not dispatch preview before the window can receive its result");
+            Show(form);var grid=Field<DataGridView>(form,"grid");var query=Field<TextBox>(form,"query");var method=Field<ComboBox>(form,"method");var quality=Field<ComboBox>(form,"quality");var all=Field<CheckBox>(form,"all");var selected=Field<HashSet<string>>(form,"selected");Check(grid.Rows.Count==100,"paged results default 100");
+            var imagePreview=Field<PictureBox>(form,"previewImage");
+            var textPreview=Field<TextBox>(form,"previewText");
+            var previewStatus=Field<Label>(form,"previewMessage");
+            Check(grid.SelectedRows.Count==1&&((RecoveredItem)grid.SelectedRows[0].Tag).Name=="000-photo.png",
+                "initial selection is the synthetic PNG");
+            Until(()=>imagePreview.Image!=null&&previewStatus.Text.Contains("SHA256 совпал"),
+                ()=>previewStatus.Text,"verified image preview loaded");
+            Check(imagePreview.Visible&&imagePreview.Image.Width==120&&imagePreview.Image.Height==80,
+                "verified image displayed at expected dimensions");Shot(form,"UX-results");method.SelectedItem="NTFS";Pump();Check(grid.Rows.Cast<DataGridViewRow>().All(x=>((RecoveredItem)x.Tag).Method=="NTFS"),"method filter applies");quality.SelectedItem="Требует проверки";Pump();Check(grid.Rows.Cast<DataGridViewRow>().All(x=>((RecoveredItem)x.Tag).QualityLabel=="Требует проверки"),"quality filter applies");all.Checked=true;int previous=selected.Count;Check(previous>0,"select all filtered across pages");query.Text="невозможный запрос";Pump();Check(grid.Rows.Count==0&&selected.Count==previous&&!String.IsNullOrEmpty(Field<Label>(form,"feedback").Text),"empty filter state preserves selection");query.Clear();method.SelectedIndex=quality.SelectedIndex=0;Pump();Check(selected.Count==previous,"selection preserved across filter clear");
+            var click=new DataGridViewCellMouseEventArgs(3,-1,0,0,new MouseEventArgs(MouseButtons.Left,1,0,0,0));typeof(DataGridView).GetMethod("OnColumnHeaderMouseClick",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(grid,new object[]{click});Pump();var rows=grid.Rows.Cast<DataGridViewRow>().Select(x=>((RecoveredItem)x.Tag).Bytes).ToArray();Check(rows.SequenceEqual(rows.OrderBy(x=>x)),"numeric ascending sort");typeof(DataGridView).GetMethod("OnColumnHeaderMouseClick",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(grid,new object[]{click});Pump();rows=grid.Rows.Cast<DataGridViewRow>().Select(x=>((RecoveredItem)x.Tag).Bytes).ToArray();Check(rows.SequenceEqual(rows.OrderByDescending(x=>x)),"numeric descending sort");Field<Button>(form,"next").PerformClick();Pump();long nextMaximum=((RecoveredItem)grid.Rows[0].Tag).Bytes;Check(nextMaximum<=rows.Last(),"sort order applies across pages");
+            // Switch twice without pumping the UI: an older image completion
+            // must not replace the final selected Unicode text preview.
+            query.Text="000-photo.png";
+            query.Text="Рецепт-001";
+            Check(grid.Rows.Count==1&&grid.SelectedRows.Count==1&&
+                ((RecoveredItem)grid.SelectedRows[0].Tag).Name=="Рецепт-001.txt","Unicode fixture selected");
+            Until(()=>textPreview.Text.Contains("Рецепт 1")&&previewStatus.Text.Contains("SHA256 совпал")&&imagePreview.Image==null,
+                ()=>previewStatus.Text,"Unicode plain-text preview loaded");
+            Pump();Check(imagePreview.Image==null&&textPreview.Visible&&textPreview.Text.Contains("Рецепт 1"),
+                "superseded image preview must not override verified text");form.ClientSize=new Size(900,650);Pump();Check(!form.HorizontalScroll.Visible,"minimum result layout does not scroll whole window");Check(form.RectangleToClient(quality.RectangleToScreen(quality.ClientRectangle)).Right<form.ClientSize.Width,"quality filter fits minimum window");Check(form.RectangleToClient(Field<Button>(form,"stop").RectangleToScreen(Field<Button>(form,"stop").ClientRectangle)).Right<form.ClientSize.Width,"export controls fit minimum window");Shot(form,"UX-results-compact");form.Hide();
         }
-        string empty=Path.Combine(root,"empty");Directory.CreateDirectory(empty);File.WriteAllText(Path.Combine(empty,"files-index.json"),new JavaScriptSerializer().Serialize(new RecoveryFileIndex()));using(var form=new RecoveryFilesForm(empty)){Show(form);Check(Field<DataGridView>(form,"grid").Rows.Count==0&&Field<Label>(form,"feedback").Text.Contains("ничего не найдено"),"empty archive truthful state");form.Hide();}
+        string empty=Path.Combine(root,"empty");Directory.CreateDirectory(empty);File.WriteAllText(Path.Combine(empty,"files-index.json"),new JavaScriptSerializer().Serialize(new RecoveryFileIndex()));using(var form=new RecoveryFilesForm(empty)){Show(form);Check(Field<DataGridView>(form,"grid").Rows.Count==0&&Field<Label>(form,"feedback").Text.Contains("ничего не найдено"),"empty archive truthful state");Check(Field<Label>(form,"previewMessage").Text=="Нет файлов по текущему фильтру.","empty archive preview remains truthful");form.Hide();}
     }
     static void PreviewSafety(string directory)
     {

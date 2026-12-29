@@ -25,3 +25,4 @@
 - Bind marker/CRC-based embedded photo evidence to the observed candidate SHA and size, without suggesting proof of the original file.
 - Prevent concurrent direct PhotoRec runs to the same output directory with an OS-exclusive lease through completion. Existing artifacts stay protected; cancellation/crash frees the handle. Exact native cursor continuation remains pending.
 - Added Rust differential, managed/native generated-image recovery parity, file evidence, PNG allocation, lazy-index and PhotoRec isolation regressions; see [JPEG entropy and measurements](docs/development/rust-jpeg-entropy.md).
+- Fixed an initial results-preview race before the window was ready to receive worker results. Verified image and Unicode text previews still require matching SHA256; regression tests also cover superseded selection and empty results.
