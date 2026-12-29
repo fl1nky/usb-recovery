@@ -1592,9 +1592,13 @@ def recover_jpegs(assembler):
                         yield (recipe,'jpeg_gap_structural_candidate',
                                'Byte-identical source alias from the complete bounded one-gap search; physical placement and original ownership are unknown and not authenticated.')
                 continue
-            prior_limits = assembler.skipped["jpeg_search_incomplete"]
+            prior_ambiguity = assembler.skipped["jpeg_restart_ambiguous"]
             recipes = restart_paths(assembler, frame, baseline_markers)
-            if not recipes and assembler.skipped["jpeg_search_incomplete"] > prior_limits:
+            # Even without a complete first RST interval, sector runs may
+            # preserve every entropy byte across several physical gaps.
+            # Do not let the narrower fallback select a result after the
+            # broader search actually proved conflicting content.
+            if not recipes and assembler.skipped["jpeg_restart_ambiguous"] == prior_ambiguity:
                 yield from sparse_fallback(assembler, frame)
             for recipe in recipes:
                 if len(recipe) < 2:

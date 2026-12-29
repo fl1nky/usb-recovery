@@ -4,7 +4,10 @@ from functools import lru_cache
 import re
 
 SECTOR = 512
-MAX_IMAGE = 64 * 1024 * 1024
+# Source size is independent of the retained nonuniform bytes. Retain the
+# bounded scan hypothesis and shared verification budget, but accept padded
+# images larger than an individual JPEG's 64 MiB limit.
+MAX_IMAGE = 128 * 1024 * 1024
 MAX_CONTENT = 256 * 1024
 MAX_RUNS = 96
 # FF00 is a stuffed data byte. Other marker segments cannot occur inside this scan.
@@ -19,7 +22,18 @@ def sector_runs(assembler):
     total = 0
     start = 0
     for base in range(0, assembler.size, 65536):
-        page = assembler.read(base, min(65536, assembler.size - base))
+        size = min(65536, assembler.size - base)
+        page = assembler.read(base, size)
+        if len(page) != size:
+            assembler.skipped["jpeg_sparse_source_incomplete"] += 1
+            return ()
+        if page.count(page[:1]) == len(page):
+            # Skip a wholly uniform page in native bytes.count instead of
+            # allocating/slicing each one of its 128 uniform sectors.
+            if current:
+                runs.append((start, bytes(current)))
+                current.clear()
+            continue
         for index in range(0, len(page), SECTOR):
             sector = page[index:index + SECTOR]
             if sector.count(sector[:1]) == len(sector):
@@ -58,8 +72,9 @@ def recover(assembler, frame, runs):
         markers = [m for m in markers if m.start() < end]
         if any(not 0xd0 <= m[1][0] <= 0xd7 and m[1][0] != 0xd9 for m in markers):
             continue
-        if interval and not markers:
-            continue
+        # A run without an RST/EOI marker may be a genuine entropy fragment
+        # inside an interval. Keep it pending; no content is accepted until
+        # it ends in a complete verified interval and the full JPEG decodes.
         pieces[at] = (scan[:end], markers)
     if start not in pieces:
         return []
@@ -87,6 +102,7 @@ def recover(assembler, frame, runs):
         attempts += 1
         if attempts > limit:
             return
+        assembler.read(0, 0)  # shared wall-time/verification budget
         scan, markers = pieces[at]
         previous = 0
         for marker in markers:
@@ -116,6 +132,10 @@ def recover(assembler, frame, runs):
                 if pos not in path:
                     extend(pos, path, carry, done)
     extend(start, (), b"", 0)
-    if exhausted or attempts >= limit or len(solutions) > 1:
+    if len(solutions) > 1:
+        assembler.skipped["jpeg_sparse_ambiguous"] += 1
+        return []
+    if exhausted or attempts >= limit:
+        assembler.skipped["jpeg_sparse_search_incomplete"] += 1
         return []
     return list(solutions.values())

@@ -40,7 +40,7 @@ namespace UsbRecovery
             if(Convert.ToString(control.Tag)=="sidebar")control.BackColor=Sidebar;
             if(Convert.ToString(control.Tag)=="on-dark")control.ForeColor=Color.White;
             if(Convert.ToString(control.Tag)=="muted-dark")control.ForeColor=Color.FromArgb(136,154,178);
-            if (control is Form || control is UserControl) control.BackColor = Background;
+            if (control is Form || control is UserControl) control.BackColor = control is RecoveryRunStatusCard ? Surface : Background;
             if (control is Label && Convert.ToString(control.Tag) == "muted") control.ForeColor = Muted;
             var button = control as Button;
             if (button != null && !(button is NavigationButton)) {

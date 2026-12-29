@@ -42,16 +42,63 @@ namespace UsbRecovery
         readonly Button expertButton = new Button();
         readonly RecoveryActivityView activityView=new RecoveryActivityView();
         readonly CheckBox journalToggle=new CheckBox();
+        TableLayoutPanel recoveryLayout;
+        bool applyingViewport, runStatusShown;
+        int ProfileHeight { get { return Pixels(72); } }
+        int Pixels(int value) { return (int)Math.Ceiling(value * Math.Max(1F, Font.Height / 17F)); }
         public bool ExpertMode { get; private set; }
         public void SetExpertMode(bool value)
         {
             ExpertMode=value;
-            var layout=Controls.Count==0?null:Controls[0] as TableLayoutPanel;
-            if(layout!=null&&layout.RowStyles.Count>6){layout.SuspendLayout();layout.RowStyles[3].SizeType=value?SizeType.Percent:SizeType.Absolute;layout.RowStyles[3].Height=value?100:ClientSize.Height>=820?164:118;layout.RowStyles[6].SizeType=value?SizeType.Absolute:SizeType.Percent;layout.RowStyles[6].Height=value?140:100;layout.ResumeLayout(true);}
+            ReflowRecoveryViewport();
             searchSettings.Visible=value;basicSummary.Visible=!value;
             expertButton.Text=value?"Свернуть методы":"Все методы…";
             if(value)searchSettings.BringToFront();else basicSummary.BringToFront();
         }
+        // Keep the content taller than the viewport when the expert panel or
+        // operation journal needs real space. Dock.Fill silently compressed these
+        // inner rows when the active-run card appeared.
+        void ReflowRecoveryViewport()
+        {
+            if (recoveryLayout == null || recoveryLayout.Controls.Count < 7 || applyingViewport || IsDisposed) return;
+            applyingViewport = true;
+            SuspendLayout();
+            recoveryLayout.SuspendLayout();
+            try
+            {
+                int viewport = Math.Max(0, ClientSize.Height);
+                int chrome = recoveryLayout.Padding.Vertical;
+                int headerHeight = Pixels(88), sourceHeight = Pixels(164), actionHeight = Pixels(50);
+                int runHeight = runStatusShown ? Pixels(118) : 0;
+                int footerMin = Pixels(journalToggle.Checked ? 185 : 115);
+                int methodsMin = Pixels(ExpertMode ? 170 : viewport >= Pixels(820) ? 164 : 118);
+                int fixedHeight = chrome + headerHeight + sourceHeight + ProfileHeight + actionHeight + runHeight;
+                int preferred = Math.Max(viewport, fixedHeight + methodsMin + footerMin);
+                int free = preferred - fixedHeight;
+                int methodsHeight = ExpertMode ? Math.Max(methodsMin, free - footerMin) : methodsMin;
+                int footerHeight = Math.Max(footerMin, free - methodsHeight);
+                int[] heights = { headerHeight, sourceHeight, ProfileHeight, methodsHeight, actionHeight, runHeight, footerHeight };
+                for (int i = 0; i < heights.Length; i++)
+                {
+                    RowStyle row = recoveryLayout.RowStyles[i];
+                    row.SizeType = SizeType.Absolute;
+                    row.Height = heights[i];
+                }
+                recoveryLayout.Height = fixedHeight + methodsHeight + footerHeight;
+                // Width follows the actual client area via Dock.Top; never force
+                // a horizontal scrollbar just to reach a vertically clipped row.
+                bool overflow = recoveryLayout.Height > viewport;
+                AutoScrollMinSize = overflow ? new Size(0, recoveryLayout.Height) : Size.Empty;
+                AutoScroll = overflow;
+            }
+            finally
+            {
+                recoveryLayout.ResumeLayout(true);
+                ResumeLayout(true);
+                applyingViewport = false;
+            }
+        }
+
         void UpdateSearchSummary()
         {
             var options=searchSettings.Selection();int methods=(options.LostPartitions?1:0)+(options.FatMetadata?1:0)+(options.NtfsMetadata?1:0)+(options.Ext4Metadata?1:0)+(options.Signatures?1:0)+(options.EmbeddedPhotos?1:0)+(options.Containers?1:0)+(options.TextFragments?1:0)+(options.MetadataRescue?1:0)+(options.ArchiveMembers?1:0)+(options.FragmentedArchives?1:0)+(options.CustomSignatures?1:0)+(options.FragmentedPhotos?1:0)+(options.FragmentedVideo?1:0);
@@ -73,7 +120,8 @@ namespace UsbRecovery
             Text = "Флешки и образы"; Font = new Font("Segoe UI", 10F);
             ClientSize = new Size(1040, 910); MinimumSize = new Size(850, 740); StartPosition = FormStartPosition.CenterScreen;
             BackColor = UiTheme.Background; AutoScroll = true;
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = false, Padding = new Padding(24,18,24,18), ColumnCount = 1, RowCount = 7, BackColor = UiTheme.Background };
+            var layout = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = false, Margin = Padding.Empty, Padding = new Padding(24,18,24,18), ColumnCount = 1, RowCount = 7, BackColor = UiTheme.Background };
+            recoveryLayout = layout;
             Controls.Add(layout);layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             foreach(int height in new[]{88,150,64,0,48,118,140})layout.RowStyles.Add(height==0?new RowStyle(SizeType.Percent,100):new RowStyle(SizeType.Absolute,height));
             var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=3,Margin=Padding.Empty};header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,156));header.RowStyles.Add(new RowStyle(SizeType.Absolute,32));header.RowStyles.Add(new RowStyle(SizeType.Absolute,20));header.RowStyles.Add(new RowStyle(SizeType.Absolute,36));
@@ -83,8 +131,25 @@ namespace UsbRecovery
             workflow.Dock=DockStyle.Fill;header.Controls.Add(workflow,0,2);
             Configure(verifyVideo,"Проверить видео…",delegate{VerifyLocalVideo();});verifyVideo.Name="verify-local-video";header.Controls.Add(verifyVideo,1,2);layout.Controls.Add(header,0,0);
             layout.Controls.Add(BuildSourceCard(), 0, 1);
-            var profileRow=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,Margin=new Padding(0,6,0,6)};profileRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,150));profileRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,225));profileRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));profileRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,142));profileRow.Controls.Add(new Label{Text="Профиль поиска",AutoSize=true,Anchor=AnchorStyles.Left,Font=new Font("Segoe UI",10F,FontStyle.Bold)},0,0);
-            profile.DropDownStyle=ComboBoxStyle.DropDownList;profile.Dock=DockStyle.Fill;profile.Margin=new Padding(0,12,12,0);profile.Items.AddRange(new object[]{"Стандартный","Быстрый · по записям","Фотографии","После форматирования","Максимальный","Свои настройки"});profile.SelectedIndex=0;profileRow.Controls.Add(profile,1,0);profileHint.Text="Сбалансированный поиск. Дополнительные методы можно включить ниже.";profileHint.AutoEllipsis=true;profileHint.Dock=DockStyle.Fill;profileHint.ForeColor=UiTheme.Muted;profileHint.Font=new Font("Segoe UI",9F);profileHint.Padding=new Padding(8,8,0,0);profileRow.Controls.Add(profileHint,2,0);Configure(expertButton,"Все методы…",delegate{SetExpertMode(!ExpertMode);});expertButton.Name="usb-expert-toggle";expertButton.Margin=new Padding(8,8,0,4);profileRow.Controls.Add(expertButton,3,0);layout.Controls.Add(profileRow,0,2);
+            var profileRow = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Margin = new Padding(0, 3, 0, 3) };
+            profileRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
+            profileRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            profileRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150));
+            profileRow.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+            profileRow.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            profileRow.Controls.Add(new Label { Text = "Профиль поиска", AutoSize = true, Anchor = AnchorStyles.Left, Font = new Font("Segoe UI", 10F, FontStyle.Bold) }, 0, 0);
+            profile.DropDownStyle = ComboBoxStyle.DropDownList; profile.Dock = DockStyle.Fill; profile.Margin = new Padding(0, 5, 12, 0);
+            profile.Items.AddRange(new object[] {"Стандартный", "Быстрый · по записям", "Фотографии", "После форматирования", "Максимальный", "Свои настройки"});
+            profile.SelectedIndex = 0; profile.AccessibleName = "Профиль поиска";
+            profileRow.Controls.Add(profile, 1, 0);
+            Configure(expertButton, "Все методы…", delegate { SetExpertMode(!ExpertMode); });
+            expertButton.Name = "usb-expert-toggle"; expertButton.Margin = Padding.Empty;
+            profileRow.Controls.Add(expertButton, 2, 0);
+            profileHint.Text = "Сбалансированный поиск. Дополнительные методы можно включить ниже.";
+            profileHint.Dock = DockStyle.Fill; profileHint.ForeColor = UiTheme.Muted; profileHint.Font = new Font("Segoe UI", 9F);
+            profileHint.TextAlign = ContentAlignment.MiddleLeft; profileHint.Margin = Padding.Empty; profileHint.AutoEllipsis = false;
+            profileRow.Controls.Add(profileHint, 0, 1); profileRow.SetColumnSpan(profileHint, 3);
+            layout.Controls.Add(profileRow, 0, 2);
             profile.SelectedIndexChanged+=delegate{if(applyingProfile||profile.SelectedIndex==5)return;applyingProfile=true;try{string[] codes={"standard","quick","photos","format","maximum"};searchSettings.ApplyProfile(codes[Math.Max(0,profile.SelectedIndex)]);profileHint.Text=profile.SelectedIndex==4?"Долгий поиск, включая фрагменты JPEG. Ошибки чтения включаются отдельно.":profile.SelectedIndex==1?"Только метаданные FAT/NTFS. При отсутствии результата выбери другой профиль.":profile.SelectedIndex==3?"Разделы, резервные записи, вторая FAT и потерянные каталоги.":profile.SelectedIndex==2?"По содержимому ищутся фотографии. Метаданные сохраняют все типы.":"Сбалансированный поиск. Дополнительные методы можно включить ниже.";UpdateSearchSummary();}finally{applyingProfile=false;}};
             searchSettings.SelectionChanged+=delegate{if(!applyingProfile){applyingProfile=true;profile.SelectedIndex=5;applyingProfile=false;profileHint.Text="Индивидуальный набор методов. Наведи на настройку для подробностей.";}UpdateSearchSummary();};
             settingsHost.Dock=DockStyle.Fill;settingsHost.Margin=new Padding(0,0,0,10);searchSettings.Dock=DockStyle.Fill;searchSettings.Margin=Padding.Empty;settingsHost.Controls.Add(searchSettings);
@@ -109,11 +174,12 @@ namespace UsbRecovery
             layout.Controls.Add(BuildRunStatus(),0,5);
             layout.RowStyles[5].Height = 0;
             var footer=new SurfaceCard{Dock=DockStyle.Fill,Padding=new Padding(14),Margin=Padding.Empty};var footerLayout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=3};for(int i=0;i<4;i++)footerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,25));footerLayout.RowStyles.Add(new RowStyle(SizeType.Absolute,23));footerLayout.RowStyles.Add(new RowStyle(SizeType.Percent,100));footerLayout.RowStyles.Add(new RowStyle(SizeType.Absolute,38));footer.Controls.Add(footerLayout);journalToggle.Text="Подробности операции";journalToggle.AutoSize=true;journalToggle.Name="operation-details";journalToggle.Font=new Font("Segoe UI",9F);footerLayout.Controls.Add(journalToggle,0,0);footerLayout.SetColumnSpan(journalToggle,4);
-            log.Multiline=true;log.ReadOnly=true;log.Text=IdleLogText;log.ScrollBars=ScrollBars.Vertical;log.Dock=DockStyle.Fill;log.Font=new Font("Consolas",8.5F);log.Margin=new Padding(0,0,0,8);var journalBody=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,0,0,8),Margin=Padding.Empty};journalBody.Controls.Add(log);footerLayout.Controls.Add(journalBody,0,1);footerLayout.SetColumnSpan(journalBody,4);log.Visible=false;var journalHint=new Label{Text="Сначала выбери источник. Здесь появятся сведения о ходе поиска.",Dock=DockStyle.Fill,ForeColor=UiTheme.Muted,Font=new Font("Segoe UI",9F),Name="operation-hint"};journalBody.Controls.Add(journalHint);journalToggle.CheckedChanged+=delegate{log.Visible=journalToggle.Checked;journalHint.Visible=!journalToggle.Checked;if(journalToggle.Checked)log.BringToFront();else journalHint.BringToFront();};status.TextChanged+=delegate{journalHint.Text=status.Text;};Resize+=delegate{if(!ExpertMode)SetExpertMode(false);};
+            log.Multiline=true;log.ReadOnly=true;log.Text=IdleLogText;log.ScrollBars=ScrollBars.Vertical;log.Dock=DockStyle.Fill;log.Font=new Font("Consolas",8.5F);log.Margin=new Padding(0,0,0,8);var journalBody=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,0,0,8),Margin=Padding.Empty};journalBody.Controls.Add(log);footerLayout.Controls.Add(journalBody,0,1);footerLayout.SetColumnSpan(journalBody,4);log.Visible=false;var journalHint=new Label{Text="Сначала выбери источник. Здесь появятся сведения о ходе поиска.",Dock=DockStyle.Fill,ForeColor=UiTheme.Muted,Font=new Font("Segoe UI",9F),Name="operation-hint"};journalBody.Controls.Add(journalHint);journalToggle.CheckedChanged+=delegate{log.Visible=journalToggle.Checked;journalHint.Visible=!journalToggle.Checked;if(journalToggle.Checked)log.BringToFront();else journalHint.BringToFront();ReflowRecoveryViewport();};status.TextChanged+=delegate{journalHint.Text=status.Text;};Resize+=delegate{ReflowRecoveryViewport();}; FontChanged+=delegate{ReflowRecoveryViewport();};
             Configure(open,"Папка результатов",delegate{OpenPath(lastDirectory);});open.Enabled=false;footerLayout.Controls.Add(open,0,2);Configure(gallery,"Фотографии",delegate{OpenPath(lastGallery);});gallery.Enabled=false;footerLayout.Controls.Add(gallery,1,2);Configure(fileList,"Все файлы и экспорт",delegate{ShowRecoveredFiles();});fileList.Enabled=true;footerLayout.Controls.Add(fileList,2,2);Configure(continueJob,"Продолжить…",delegate{ContinueLastJobOrChoose();});continueJob.Name="continue-recovery-job";footerLayout.Controls.Add(continueJob,3,2);layout.Controls.Add(footer,0,6);
+            ReflowRecoveryViewport();
             UiTheme.ApplyTree(this);badge.BackColor=Color.FromArgb(231,243,237);badge.ForeColor=Color.FromArgb(41,117,85);
             start.Enabled = disks.SelectedItem is DiskInfo;
-            sourceHelp.AutoEllipsis=true;disks.SelectedIndexChanged+=delegate{var selected=disks.SelectedItem as DiskInfo;if(!busy&&!loading)start.Enabled=selected!=null;if(selected!=null)sourceHelp.Text=String.Format("{0:0.0} ГБ · {1} · только чтение",selected.Size/1000000000.0,String.IsNullOrEmpty(selected.Letters)?"без буквы диска":selected.Letters);};
+            disks.SelectedIndexChanged+=delegate{var selected=disks.SelectedItem as DiskInfo;if(!busy&&!loading)start.Enabled=selected!=null;if(selected!=null)sourceHelp.Text=String.Format("{0:0.0} ГБ · {1} · только чтение",selected.Size/1000000000.0,String.IsNullOrEmpty(selected.Letters)?"без буквы диска":selected.Letters);};
             if(autoDiscover)Shown+=delegate{RefreshDisks();};
             FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy){e.Cancel=true;MessageBox.Show(this,"Сначала нажми «Остановить» и дождись завершения чтения.","Идёт восстановление");}};
         }

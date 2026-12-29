@@ -12,3 +12,9 @@
 ### Verification
 - Added bounded native/managed parity tests, memory and recovery regressions, and a focused CI workflow. See [evaluation and limitations](docs/development/native-performance-evaluation.md).
 - No portable release or global competitor-superiority claim. Exact in-method PhotoRec cursor continuation remains future work; real-device and full-package tests are not included in this development preview.
+### Rust, recovery quality and interface
+- Added a dependency-free Rust implementation of the signature ABI (2.58–2.67× versus corrected C# in paired synthetic throughput tests; C remains faster). Applied the opt-in ABI to actual sparse JPEG/PNG header discovery; managed discovery also improved, with dense fallback and exact resume parity.
+- Recovered markerless three-fragment JPEG layouts on 256 KiB and 64 MiB + 512 byte images, respecting ambiguity and work budgets.
+- Reduced allocations of the mapped output publisher by 59.5% on a new copy and 62.2% on resume in bounded synthetic tests, keeping checkpoint and data hashes unchanged.
+- Reworked adaptive recovery layout, method descriptions and status/log/result accessibility. New viewport tests and the existing UX suite pass; actual OS-level DPI testing remains pending.
+- Published the measured bottleneck profile and the [competitive recovery roadmap](docs/development/competitive-recovery-roadmap.md). Added Rust and UI parity jobs; no full portable/device comparison or release yet.

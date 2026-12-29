@@ -147,3 +147,5 @@
 !/tests/native-performance/bench_signature_scan.cpp
 !/tests/fixtures/
 !/tests/NativeSignatureAbiStub.c
+# Rust build caches are never committed.
+/src/Recovery.Native/rust-signature-scan/target/

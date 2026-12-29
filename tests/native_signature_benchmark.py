@@ -113,9 +113,20 @@ def bench(args):
             shutil.copyfile(workers["managed"], workers["native"])
             shutil.copyfile(args.native_dll, target / args.native_dll.name)
             build_ids["native_dll_sha256"] = hashlib.sha256(args.native_dll.read_bytes()).hexdigest()
-            native_sources = ROOT / "src/Recovery.Native/performance"
-            build_ids["native_sources"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                for p in (native_sources / "signature_scan.c", native_sources / "signature_scan.h")}
+            # Both implementations use ABI v1 and the same DLL basename. The
+            # caller must name the source implementation used to build this DLL;
+            # these hashes bind that declaration but do not infer DLL provenance.
+            native_sources = ROOT / "src/Recovery.Native"
+            if args.native_implementation == "c":
+                source_root = native_sources / "performance"
+                source_paths = ("signature_scan.c", "signature_scan.h")
+            else:
+                source_root = native_sources / "rust-signature-scan"
+                source_paths = ("Cargo.toml", "Cargo.lock", "src/lib.rs")
+            build_ids["native_implementation"] = args.native_implementation
+            build_ids["native_sources"] = {
+                name: hashlib.sha256((source_root / name).read_bytes()).hexdigest()
+                for name in source_paths}
         report = {"schema": 1, "baseline_revision": BASE if not args.skip_baseline else None,
                   "builds": build_ids, "native_requested": bool(args.native_dll),
                   "configuration": {"mib": args.mib, "timed_repeats": args.repeats,
@@ -165,6 +176,8 @@ def bench(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native-dll", type=Path, help="Local x64 DLL built from this checkout; preserve its expected basename.")
+    parser.add_argument("--native-implementation", choices=("c", "rust"), default="c",
+                        help="Source implementation used to build the supplied DLL (default: c).")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--skip-baseline", action="store_true", help="For shallow clones without the pinned Git object.")
     group.add_argument("--baseline-only", action="store_true", help="Characterize the pinned historical implementation only.")

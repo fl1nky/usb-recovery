@@ -15,6 +15,117 @@ namespace UsbRecovery
         static readonly byte[] PngSignature = { 137, 80, 78, 71, 13, 10, 26, 10 };
         static readonly uint[] CrcTable = CreateCrcTable();
 
+        // Only candidate discovery is replaceable. The exact parser, record order,
+        // output budget and 4 MiB checkpoint remain authoritative in Recover.
+        // Each native batch owns starts in [start, start + count), but can see
+        // seven more bytes for a signature spanning the batch/scan boundary.
+        internal sealed class PhotoCandidateScanner
+        {
+            internal const int WindowStarts = 32 * 1024;
+            const int NativeMatchBudget = 256;
+            static readonly byte[] JpegSignature = { 255, 216, 255 };
+            readonly List<TargetSignature> signatures = new List<TargetSignature> {
+                new TargetSignature(".jpg", JpegSignature), new TargetSignature(".png", PngSignature)
+            };
+            readonly List<SignatureMatch> matches = new List<SignatureMatch>();
+            NativeSignatureScanV1 native;
+            internal int NativeWindowsScanned { get; private set; }
+            internal int DenseWindowsManaged { get; private set; }
+
+            internal PhotoCandidateScanner()
+            {
+                native = NativeSignatureScanV1.TryCreate(signatures);
+            }
+
+            internal void Visit(byte[] block, int length, int limit, CancellationToken cancel, Action<int, bool> visitor)
+            {
+                // Preserve the straight managed loop when the DLL is disabled or absent:
+                // no native-page bookkeeping, per-byte iterator, or intermediate hit list.
+                for (int start = 0; start < limit;)
+                {
+                    cancel.ThrowIfCancellationRequested();
+                    if (native == null)
+                    {
+                        VisitManaged(block, length, start, limit, cancel, visitor);
+                        return;
+                    }
+                    int count = Math.Min(WindowStarts, limit - start);
+                    int available = Math.Min(length - start, count + PngSignature.Length - 1);
+                    matches.Clear();
+                    // Dense headers are cheaper to visit directly than to allocate
+                    // managed match objects for them. This is only a routing heuristic:
+                    // the hard native match budget below protects even unsampled density.
+                    int leading = 0;
+                    for (int i = start; i < start + Math.Min(count, 256) && leading < 16; ++i)
+                        if (block[i] == 255 || block[i] == 137) leading++;
+                    bool dense = leading == 16;
+                    if (!dense)
+                    {
+                        bool accepted = native.TryScan(block, start, available, count, start,
+                            signatures, matches, NativeMatchBudget, cancel);
+                        cancel.ThrowIfCancellationRequested();
+                        if (!accepted) native = null;
+                        else if (matches.Count == NativeMatchBudget) dense = true;
+                        else
+                        {
+                            int previous = start - 1;
+                            foreach (var hit in matches)
+                            {
+                                // Validate the entire bounded result before visiting.
+                                // A failed final page cannot leak duplicate or spurious hits.
+                                if (hit.Offset <= previous || hit.Offset >= start + count)
+                                {
+                                    accepted = false; break;
+                                }
+                                int i = (int)hit.Offset;
+                                if (!(hit.Name == ".jpg" && IsJpeg(block, length, i)) &&
+                                    !(hit.Name == ".png" && i + 7 < length && IsPng(block, i)))
+                                {
+                                    accepted = false; break;
+                                }
+                                previous = i;
+                            }
+                            if (accepted)
+                            {
+                                NativeWindowsScanned++;
+                                foreach (var hit in matches)
+                                {
+                                    cancel.ThrowIfCancellationRequested();
+                                    visitor((int)hit.Offset, hit.Name == ".jpg");
+                                }
+                                start += count;
+                                continue;
+                            }
+                            native = null;
+                        }
+                    }
+                    // If the budget is reached, abandon the entire batch and retry
+                    // every owned start in managed code; no loss and no duplicates.
+                    if (dense) DenseWindowsManaged++;
+                    matches.Clear();
+                    VisitManaged(block, length, start, start + count, cancel, visitor);
+                    start += count;
+                }
+            }
+
+            static void VisitManaged(byte[] block, int length, int start, int end, CancellationToken cancel,
+                Action<int, bool> visitor)
+            {
+                for (int i = start; i < end; i++)
+                {
+                    if ((i & 65535) == 0) cancel.ThrowIfCancellationRequested();
+                    byte first = block[i];
+                    if (first == 255 && IsJpeg(block, length, i)) { cancel.ThrowIfCancellationRequested(); visitor(i, true); }
+                    else if (first == 137 && i + 7 < length && IsPng(block, i)) { cancel.ThrowIfCancellationRequested(); visitor(i, false); }
+                }
+            }
+
+            static bool IsJpeg(byte[] block, int length, int i)
+            {
+                return i + 2 < length && block[i] == 255 && block[i + 1] == 216 && block[i + 2] == 255;
+            }
+        }
+
         public static int Recover(string image, string runDirectory, CancellationToken cancel, Action<long, long> progress)
         {
             return Recover(image, runDirectory, cancel, progress, null);
@@ -46,6 +157,7 @@ namespace UsbRecovery
                 if (journal.Resumed && progress != null) progress(state.Position, scan.Length);
                 if (journal.Enabled && !journal.Resumed) journal.Save(state);
                 byte[] block = new byte[blockBytes + 7];
+                var candidates = new PhotoCandidateScanner();
                 while (!state.Complete && state.Position < scan.Length)
                 {
                     cancel.ThrowIfCancellationRequested();
@@ -54,15 +166,11 @@ namespace UsbRecovery
                     if (!ReadExact(scan, block, length)) throw new IOException("PHOTO_SOURCE_TRUNCATED");
                     int limit = (int)Math.Min(blockBytes, scan.Length - state.Position);
                     var pending = new List<RecoveryRangeRecord>();
-                    for (int i = 0; i < limit; i++)
+                    candidates.Visit(block, length, limit, cancel, (i, jpeg) =>
                     {
-                        if ((i & 65535) == 0) cancel.ThrowIfCancellationRequested();
-                        bool jpeg = i + 2 < length && block[i] == 255 && block[i + 1] == 216 && block[i + 2] == 255;
-                        bool png = i + 7 < length && IsPng(block, i);
-                        if (!jpeg && !png) continue;
                         long offset = state.Position + i;
                         long end = jpeg ? JpegEnd(parser, offset, cancel) : PngEnd(parser, offset, cancel);
-                        if (end <= offset) continue;
+                        if (end <= offset) return;
                         if (ledger.Records.Count + pending.Count >= 100000)
                         {
                             state.Position += i;
@@ -75,7 +183,8 @@ namespace UsbRecovery
                             throw new IOException("Дополнительный поиск достиг ограничения 100 000 изображений. Уже подтверждённые файлы сохранены.");
                         }
                         pending.Add(output.Plan(offset, end - offset, jpeg ? ".jpg" : ".png"));
-                    }
+                    });
+                    cancel.ThrowIfCancellationRequested();
                     state.Position += limit;
                     state.Complete = state.Position == scan.Length;
                     state.Output = ledger.Append(state.Output, pending);

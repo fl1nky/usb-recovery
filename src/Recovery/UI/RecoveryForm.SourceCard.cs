@@ -8,10 +8,11 @@ namespace UsbRecovery
         private SurfaceCard BuildSourceCard()
         {
             var card = new SurfaceCard { Dock = DockStyle.Fill, Padding = new Padding(16, 12, 16, 12), Margin = new Padding(0, 4, 0, 8) };
-            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 3, Margin = Padding.Empty };
+            var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4, Margin = Padding.Empty };
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 25));
+            grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
             grid.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
             grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             card.Controls.Add(grid);
@@ -26,25 +27,32 @@ namespace UsbRecovery
             Configure(choose, "Выбрать…", delegate { ChooseDirectory(); });
             grid.Controls.Add(InputWithAction(destination, choose), 1, 1);
 
-            var alternatives = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Margin = new Padding(0, 0, 12, 0) };
-            alternatives.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
-            alternatives.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Configure(resume, "Открыть образ…", delegate { ResumeImage(); });
             resume.Tag = "primary";
             resume.AccessibleDescription = "Открыть существующий образ диска для анализа";
-            alternatives.Controls.Add(resume, 0, 0);
+            // Full-width safety guidance below the actual inputs; at small
+            // widths the privilege warning used to be squeezed beside the button.
+            var imageAction = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Margin = new Padding(0, 0, 12, 0) };
+            imageAction.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155));
+            imageAction.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            imageAction.Controls.Add(resume, 0, 0);
+            imageAction.Controls.Add(new Label { Text = "RAW / E01 / Ex01", Dock = DockStyle.Fill,
+                TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.Muted, Font = new Font("Segoe UI", 8.5F) }, 1, 0);
+            grid.Controls.Add(imageAction, 0, 2);
+            grid.Controls.Add(new Label { Name = "destination-safety", Text = "Другой физический диск · около 4 объёмов источника + 1 ГБ",
+                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.Muted, Font = new Font("Segoe UI", 8.5F) }, 1, 2);
+
+            sourceHelp.Name = "source-safety";
             sourceHelp.Text = Elevation.IsElevated
                 ? "Подключи флешку или выбери образ."
-                : "Не администратор: образ и сохранённые файлы доступны, для физической флешки и PhotoRec потребуется перезапуск с правами.";
-            sourceHelp.AutoEllipsis = true;
+                : "Образы доступны без прав администратора. Для физической флешки и PhotoRec потребуется перезапуск с правами.";
+            sourceHelp.AutoEllipsis = false;
             sourceHelp.Dock = DockStyle.Fill;
             sourceHelp.TextAlign = ContentAlignment.MiddleLeft;
+            sourceHelp.Font = new Font("Segoe UI", 9F);
             sourceHelp.ForeColor = UiTheme.Muted;
-            sourceHelp.Margin = new Padding(8, 0, 0, 0);
-            alternatives.Controls.Add(sourceHelp, 1, 0);
-            grid.Controls.Add(alternatives, 0, 2);
-            grid.Controls.Add(new Label { Text = "Выбери другой физический диск. Для полного поиска нужно около четырёх объёмов источника + 1 ГБ.",
-                Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, ForeColor = UiTheme.Muted, Font = new Font("Segoe UI", 8.5F) }, 1, 2);
+            sourceHelp.Margin = new Padding(0, 3, 12, 0);
+            grid.Controls.Add(sourceHelp, 0, 3); grid.SetColumnSpan(sourceHelp, 2);
             return card;
         }
 

@@ -1,0 +1,1105 @@
+{
+  "scope": "Pinned real C# source in an x64 console worker (not a released EXE); Python photo-index and JPEG method profiles on synthetic helper inputs (not the whole orchestrator). Warm file cache; exploratory, not a physical disk benchmark.",
+  "system": {
+    "cpu": "Intel Core Ultra 5 225H",
+    "os": "Windows x64 10.0.26300",
+    "csc": "Framework 14.8.10001.0"
+  },
+  "schema": 1,
+  "python": "3.14.0",
+  "pillow": "11.3.0",
+  "repeats": 3,
+  "photo_sources": {
+    "fragmented_photos.py": "448590aad2b1e3eb08e0a3e40288527fc21b52a5fc88ae4d7f4843515d11bc95",
+    "jpeg_fragments.py": "4ee1050a454154b88119045e1e79e26886c5d71f49c7a82caffe73250b9a6ccf"
+  },
+  "application_source_commit": "3483f4c4bc22935a4df4dc67254e8b95d0917510",
+  "cases": {
+    "clean-8": {
+      "bytes": 8388608,
+      "source_sha256": "184b25d82fcf894ccda533a9336b7a9229ed232cc4558b0e7bb2f93caf6335bb",
+      "expected_bytes": 0,
+      "expected_sha256": null,
+      "python": {
+        "index": {
+          "logical_bytes": 8388608,
+          "read_calls": 10,
+          "seek_calls": 10,
+          "cprofile": {
+            "columns": [
+              "function",
+              "calls",
+              "self_seconds",
+              "inclusive_seconds"
+            ],
+            "top_self": [
+              [
+                "fragmented_photos.py:index_data",
+                8,
+                0.022467,
+                0.022484
+              ],
+              [
+                "<method 'read' of '_io.BufferedReader' objects>",
+                10,
+                0.005281,
+                0.005281
+              ],
+              [
+                "fragmented_photos.py:index",
+                1,
+                0.00413,
+                0.031981
+              ],
+              [
+                "<method 'disable' of '_lsprof.Profiler' objects>",
+                1,
+                5.9e-05,
+                5.9e-05
+              ],
+              [
+                "<method 'seek' of '_io.BufferedReader' objects>",
+                10,
+                3e-05,
+                3e-05
+              ],
+              [
+                "<method 'finditer' of 're.Pattern' objects>",
+                8,
+                1.7e-05,
+                1.7e-05
+              ],
+              [
+                "recovery_bottleneck_profile.py:read",
+                10,
+                1.5e-05,
+                0.0053
+              ]
+            ],
+            "top_inclusive": [
+              [
+                "fragmented_photos.py:index",
+                1,
+                0.00413,
+                0.031981
+              ],
+              [
+                "fragmented_photos.py:index_data",
+                8,
+                0.022467,
+                0.022484
+              ],
+              [
+                "recovery_bottleneck_profile.py:read",
+                10,
+                1.5e-05,
+                0.0053
+              ],
+              [
+                "<method 'read' of '_io.BufferedReader' objects>",
+                10,
+                0.005281,
+                0.005281
+              ],
+              [
+                "<method 'disable' of '_lsprof.Profiler' objects>",
+                1,
+                5.9e-05,
+                5.9e-05
+              ],
+              [
+                "recovery_bottleneck_profile.py:seek",
+                10,
+                1.3e-05,
+                4.3e-05
+              ],
+              [
+                "<method 'seek' of '_io.BufferedReader' objects>",
+                10,
+                3e-05,
+                3e-05
+              ]
+            ]
+          },
+          "seconds_wall": [
+            0.03586,
+            0.033034,
+            0.032169
+          ],
+          "seconds_cpu": [
+            0.03125,
+            0.03125,
+            0.03125
+          ],
+          "median_wall": 0.033034,
+          "median_cpu": 0.03125
+        },
+        "jpeg": {
+          "logical_bytes": 0,
+          "read_calls": 0,
+          "seek_calls": 0,
+          "cprofile": {
+            "columns": [
+              "function",
+              "calls",
+              "self_seconds",
+              "inclusive_seconds"
+            ],
+            "top_self": [
+              [
+                "<method 'disable' of '_lsprof.Profiler' objects>",
+                1,
+                2.9e-05,
+                2.9e-05
+              ],
+              [
+                "recovery_bottleneck_profile.py:<lambda>",
+                1,
+                1.7e-05,
+                1.7e-05
+              ],
+              [
+                "<built-in method time.process_time>",
+                2,
+                2e-06,
+                2e-06
+              ],
+              [
+                "jpeg_fragments.py:recover_jpegs",
+                1,
+                0.0,
+                0.0
+              ],
+              [
+                "<built-in method time.perf_counter>",
+                2,
+                0.0,
+                0.0
+              ]
+            ],
+            "top_inclusive": [
+              [
+                "<method 'disable' of '_lsprof.Profiler' objects>",
+                1,
+                2.9e-05,
+                2.9e-05
+              ],
+              [
+                "recovery_bottleneck_profile.py:<lambda>",
+                1,
+                1.7e-05,
+                1.7e-05
+              ],
+              [
+                "<built-in method time.process_time>",
+                2,
+                2e-06,
+                2e-06
+              ],
+              [
+                "jpeg_fragments.py:recover_jpegs",
+                1,
+                0.0,
+                0.0
+              ],
+              [
+                "<built-in method time.perf_counter>",
+                2,
+                0.0,
+                0.0
+              ]
+            ]
+          },
+          "seconds_wall": [
+            1.5e-05,
+            1.1e-05,
+            1.3e-05
+          ],
+          "seconds_cpu": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "median_wall": 1.3e-05,
+          "median_cpu": 0.0
+        }
+      },
+      "csharp": [
+        {
+          "wall": 0.041447,
+          "cpu": 0.046875,
+          "allocated_current_thread": 4211376,
+          "worker_peak_working_set": 35565568,
+          "candidate_bytes": [],
+          "candidates": 0,
+          "exact": 0
+        },
+        {
+          "wall": 0.03921,
+          "cpu": 0.03125,
+          "allocated_current_thread": 4216424,
+          "worker_peak_working_set": 35684352,
+          "candidate_bytes": [],
+          "candidates": 0,
+          "exact": 0
+        },
+        {
+          "wall": 0.040079,
+          "cpu": 0.03125,
+          "allocated_current_thread": 4216424,
+          "worker_peak_working_set": 39907328,
+          "candidate_bytes": [],
+          "candidates": 0,
+          "exact": 0
+        }
+      ]
+    },
+    "clean-32": {
+      "bytes": 33554432,
+      "source_sha256": "313901d3c6da358c92dee4aebe19a3d831fb8922e38ccbc12e1095f53da5a178",
+      "expected_bytes": 0,
+      "expected_sha256": null,
+      "python": {
+        "index": {
+          "logical_bytes": 33554432,
+          "read_calls": 34,
+          "seek_calls": 34,
+          "cprofile": {
+            "columns": [
+              "function",
+              "calls",
+              "self_seconds",
+              "inclusive_seconds"
+            ],
+            "top_self": [
+              [
+                "fragmented_photos.py:index_data",
+                32,
+                0.110011,
+                0.110215
+              ],
+              [
+                "<method 'read' of '_io.BufferedReader' objects>",
+                34,
+                0.022768,
+                0.022768
+              ],
+              [
+                "fragmented_photos.py:index",
+                1,
+                0.019616,
+                0.15333
+              ],
+              [
+                "<method 'seek' of '_io.BufferedReader' objects>",
+                34,
+                0.000365,
+                0.000365
+              ],
+              [
+                "<method 'finditer' of 're.Pattern' objects>",
+                32,
+                0.000204,
+                0.000204
+              ],
+              [
+                "<built-in method builtins.len>",
+                296,
+                0.000113,
+                0.000113
+              ],
+              [
+                "recovery_bottleneck_profile.py:read",
+                34,
+                0.000101,
+                0.022891
+              ]
+            ],
+            "top_inclusive": [
+              [
+                "fragmented_photos.py:index",
+                1,
+                0.019616,
+                0.15333
+              ],
+              [
+                "fragmented_photos.py:index_data",
+                32,
+                0.110011,
+                0.110215
+              ],
+              [
+                "recovery_bottleneck_profile.py:read",
+                34,
+                0.000101,
+                0.022891
+              ],
+              [
+                "<method 'read' of '_io.BufferedReader' objects>",
+                34,
+                0.022768,
+                0.022768
+              ],
+              [
+                "recovery_bottleneck_profile.py:seek",
+                34,
+                5.2e-05,
+                0.000417
+              ],
+              [
+                "<method 'seek' of '_io.BufferedReader' objects>",
+                34,
+                0.000365,
+                0.000365
+              ],
+              [
+                "<method 'finditer' of 're.Pattern' objects>",
+                32,
+                0.000204,
+                0.000204
+              ]
+            ]
+          },
+          "seconds_wall": [
+            0.149634,
+            0.17237,
+            0.146318
+          ],
+          "seconds_cpu": [
+            0.140625,
+            0.171875,
+            0.140625
+          ],
+          "median_wall": 0.149634,
+          "median_cpu": 0.140625
+        },
+        "jpeg": {
+          "logical_bytes": 0,
+          "read_calls": 0,
+          "seek_calls": 0,
+          "cprofile": {
+            "columns": [
+              "function",
+              "calls",
+              "self_seconds",
+              "inclusive_seconds"
+            ],
+            "top_self": [
+              [
+                "<method 'disable' of '_lsprof.Profiler' objects>",
+                1,
+                4.5e-05,
+                4.5e-05
+              ],
+              [
+                "recovery_bottleneck_profile.py:<lambda>",
+                1,
+                1.8e-05,
+                1.9e-05
+              ],
+              [
+                "<built-in method time.process_time>",
+                2,
+                2e-06,
+                2e-06
+              ],
+              [
+                "jpeg_fragments.py:recover_jpegs",
+                1,
+                1e-06,
+                1e-06
+              ],
+              [
+                "<built-in method time.perf_counter>",
+                2,
+                1e-06,
+                1e-06
+              ]
+            ],
+            "top_inclusive": [
+              [
+                "<method 'disable' of '_lsprof.Profiler' objects>",
+                1,
+                4.5e-05,
+                4.5e-05
+              ],
+              [
+                "recovery_bottleneck_profile.py:<lambda>",
+                1,
+                1.8e-05,
+                1.9e-05
+              ],
+              [
+                "<built-in method time.process_time>",
+                2,
+                2e-06,
+                2e-06
+              ],
+              [
+                "jpeg_fragments.py:recover_jpegs",
+                1,
+                1e-06,
+                1e-06
+              ],
+              [
+                "<built-in method time.perf_counter>",
+                2,
+                1e-06,
+                1e-06
+              ]
+            ]
+          },
+          "seconds_wall": [
+            9e-06,
+            1.4e-05,
+            1e-05
+          ],
+          "seconds_cpu": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "median_wall": 1e-05,
+          "median_cpu": 0.0
+        }
+      },
+      "csharp": [
+        {
+          "wall": 0.142938,
+          "cpu": 0.125,
+          "allocated_current_thread": 4212128,
+          "worker_peak_working_set": 35168256,
+          "candidate_bytes": [],
+          "candidates": 0,
+          "exact": 0
+        },
+        {
+          "wall": 0.134779,
+          "cpu": 0.125,
+          "allocated_current_thread": 4217176,
+          "worker_peak_working_set": 35287040,
+          "candidate_bytes": [],
+          "candidates": 0,
+          "exact": 0
+        },
+        {
+          "wall": 0.146931,
+          "cpu": 0.140625,
+          "allocated_current_thread": 4217176,
+          "worker_peak_working_set": 39505920,
+          "candidate_bytes": [],
+          "candidates": 0,
+          "exact": 0
+        }
+      ]
+    },
+    "restart-split": {
+      "bytes": 8388608,
+      "source_sha256": "ebe998692a9adab374ac3437214f8289df39e32bb8652bfbba9c85cf698bf991",
+      "expected_bytes": 3200,
+      "expected_sha256": "0dd178105ca43b4902eed2d0b6a3de15132f00d043f03f384a33defe6c3c5190",
+      "python": {
+        "index": {
+          "logical_bytes": 8388608,
+          "read_calls": 10,
+          "seek_calls": 10,
+          "cprofile": {
+            "columns": [
+              "function",
+              "calls",
+              "self_seconds",
+              "inclusive_seconds"
+            ],
+            "top_self": [
+              [
+                "fragmented_photos.py:index_data",
+                8,
+                0.02347,
+                0.023516
+              ],
+              [
+                "<method 'read' of '_io.BufferedReader' objects>",
+                10,
+                0.005119,
+                0.005119
+              ],
+              [
+                "fragmented_photos.py:index",
+                1,
+                0.004165,
+                0.032972
+              ],
+              [
+                "<method 'seek' of '_io.BufferedReader' objects>",
+                10,
+                8.8e-05,
+                8.8e-05
+              ],
+              [
+                "<method 'disable' of '_lsprof.Profiler' objects>",
+                1,
+                5.7e-05,
+                5.7e-05
+              ],
+              [
+                "<method 'finditer' of 're.Pattern' objects>",
+                8,
+                4.3e-05,
+                4.3e-05
+              ],
+              [
+                "<built-in method builtins.len>",
+                81,
+                2.6e-05,
+                2.6e-05
+              ]
+            ],
+            "top_inclusive": [
+              [
+                "fragmented_photos.py:index",
+                1,
+                0.004165,
+                0.032972
+              ],
+              [
+                "fragmented_photos.py:index_data",
+                8,
+                0.02347,
+                0.023516
+              ],
+              [
+                "recovery_bottleneck_profile.py:read",
+                10,
+                2.5e-05,
+                0.005148
+              ],
+              [
+                "<method 'read' of '_io.BufferedReader' objects>",
+                10,
+                0.005119,
+                0.005119
+              ],
+              [
+                "recovery_bottleneck_profile.py:seek",
+                10,
+                1.4e-05,
+                0.000102
+              ],
+              [
+                "<method 'seek' of '_io.BufferedReader' objects>",
+                10,
+                8.8e-05,
+                8.8e-05
+              ],
+              [
+                "<method 'disable' of '_lsprof.Profiler' objects>",
+                1,
+                5.7e-05,
+                5.7e-05
+              ]
+            ]
+          },
+          "seconds_wall": [
+            0.031316,
+            0.03162,
+            0.043098
+          ],
+          "seconds_cpu": [
+            0.03125,
+            0.03125,
+            0.03125
+          ],
+          "median_wall": 0.03162,
+          "median_cpu": 0.03125
+        },
+        "jpeg": {
+          "logical_bytes": 25271698,
+          "read_calls": 543,
+          "seek_calls": 543,
+          "cprofile": {
+            "columns": [
+              "function",
+              "calls",
+              "self_seconds",
+              "inclusive_seconds"
+            ],
+            "top_self": [
+              [
+                "jpeg_fragments.py:get",
+                685865,
+                0.491335,
+                0.663832
+              ],
+              [
+                "jpeg_fragments.py:symbol",
+                228422,
+                0.193196,
+                0.76403
+              ],
+              [
+                "jpeg_fragments.py:block",
+                3654,
+                0.139112,
+                1.030076
+              ],
+              [
+                "<built-in method builtins.min>",
+                1018650,
+                0.132747,
+                0.132747
+              ],
+              [
+                "jpeg_fragments.py:marker_index",
+                1,
+                0.06945,
+                0.074563
+              ],
+              [
+                "<built-in method builtins.len>",
+                353553,
+                0.041351,
+                0.041351
+              ],
+              [
+                "<method 'get' of 'dict' objects>",
+                229145,
+                0.033937,
+                0.033937
+              ]
+            ],
+            "top_inclusive": [
+              [
+                "recovery_bottleneck_profile.py:<lambda>",
+                1,
+                5.6e-05,
+                1.133501
+              ],
+              [
+                "jpeg_fragments.py:recover_jpegs",
+                2,
+                0.000363,
+                1.133445
+              ],
+              [
+                "jpeg_fragments.py:restart_paths",
+                1,
+                0.001449,
+                1.058131
+              ],
+              [
+                "jpeg_fragments.py:island",
+                526,
+                0.00123,
+                1.052538
+              ],
+              [
+                "jpeg_fragments.py:interval",
+                535,
+                0.005095,
+                1.051097
+              ],
+              [
+                "jpeg_fragments.py:entropy",
+                526,
+                0.008244,
+                1.039869
+              ],
+              [
+                "jpeg_fragments.py:block",
+                3654,
+                0.139112,
+                1.030076
+              ]
+            ]
+          },
+          "seconds_wall": [
+            0.385585,
+            0.372818,
+            0.388211
+          ],
+          "seconds_cpu": [
+            0.390625,
+            0.375,
+            0.359375
+          ],
+          "median_wall": 0.385585,
+          "median_cpu": 0.375
+        }
+      },
+      "csharp": [
+        {
+          "wall": 0.074718,
+          "cpu": 0.0625,
+          "allocated_current_thread": 4437784,
+          "worker_peak_working_set": 35635200,
+          "candidate_bytes": [
+            2033909
+          ],
+          "candidates": 1,
+          "exact": 0
+        },
+        {
+          "wall": 0.07173,
+          "cpu": 0.0625,
+          "allocated_current_thread": 4448648,
+          "worker_peak_working_set": 35831808,
+          "candidate_bytes": [
+            2033909
+          ],
+          "candidates": 1,
+          "exact": 0
+        },
+        {
+          "wall": 0.072263,
+          "cpu": 0.0625,
+          "allocated_current_thread": 4448648,
+          "worker_peak_working_set": 40165376,
+          "candidate_bytes": [
+            2033909
+          ],
+          "candidates": 1,
+          "exact": 0
+        }
+      ]
+    },
+    "64-invalid-jpeg": {
+      "bytes": 8388608,
+      "source_sha256": "85b329eb3f69566dbb171095a45fd62ac22207257e3b99a87efb62fecdd2ce34",
+      "expected_bytes": 0,
+      "expected_sha256": null,
+      "python": {
+        "index": {
+          "logical_bytes": 8388608,
+          "read_calls": 10,
+          "seek_calls": 10,
+          "cprofile": {
+            "columns": [
+              "function",
+              "calls",
+              "self_seconds",
+              "inclusive_seconds"
+            ],
+            "top_self": [
+              [
+                "fragmented_photos.py:index_data",
+                8,
+                0.028625,
+                0.028773
+              ],
+              [
+                "<method 'read' of '_io.BufferedReader' objects>",
+                10,
+                0.005831,
+                0.005831
+              ],
+              [
+                "fragmented_photos.py:index",
+                1,
+                0.00456,
+                0.039376
+              ],
+              [
+                "<method 'seek' of '_io.BufferedReader' objects>",
+                10,
+                0.00011,
+                0.00011
+              ],
+              [
+                "<method 'disable' of '_lsprof.Profiler' objects>",
+                1,
+                6e-05,
+                6e-05
+              ],
+              [
+                "<built-in method builtins.len>",
+                144,
+                4.6e-05,
+                4.6e-05
+              ],
+              [
+                "<method 'finditer' of 're.Pattern' objects>",
+                8,
+                4.4e-05,
+                4.4e-05
+              ]
+            ],
+            "top_inclusive": [
+              [
+                "fragmented_photos.py:index",
+                1,
+                0.00456,
+                0.039376
+              ],
+              [
+                "fragmented_photos.py:index_data",
+                8,
+                0.028625,
+                0.028773
+              ],
+              [
+                "recovery_bottleneck_profile.py:read",
+                10,
+                3.3e-05,
+                0.00587
+              ],
+              [
+                "<method 'read' of '_io.BufferedReader' objects>",
+                10,
+                0.005831,
+                0.005831
+              ],
+              [
+                "recovery_bottleneck_profile.py:seek",
+                10,
+                1.6e-05,
+                0.000127
+              ],
+              [
+                "<method 'seek' of '_io.BufferedReader' objects>",
+                10,
+                0.00011,
+                0.00011
+              ],
+              [
+                "<method 'disable' of '_lsprof.Profiler' objects>",
+                1,
+                6e-05,
+                6e-05
+              ]
+            ]
+          },
+          "seconds_wall": [
+            0.034887,
+            0.038628,
+            0.03791
+          ],
+          "seconds_cpu": [
+            0.046875,
+            0.046875,
+            0.046875
+          ],
+          "median_wall": 0.03791,
+          "median_cpu": 0.046875
+        },
+        "jpeg": {
+          "logical_bytes": 16776959,
+          "read_calls": 80,
+          "seek_calls": 80,
+          "cprofile": {
+            "columns": [
+              "function",
+              "calls",
+              "self_seconds",
+              "inclusive_seconds"
+            ],
+            "top_self": [
+              [
+                "jpeg_fragments.py:marker_index",
+                1,
+                0.08088,
+                0.086631
+              ],
+              [
+                "<method 'read' of '_io.BufferedReader' objects>",
+                80,
+                0.007945,
+                0.007945
+              ],
+              [
+                "jpeg_fragments.py:header",
+                64,
+                0.000517,
+                0.003708
+              ],
+              [
+                "jpeg_fragments.py:recover_jpegs",
+                1,
+                0.000442,
+                0.090782
+              ],
+              [
+                "<method 'seek' of '_io.BufferedReader' objects>",
+                80,
+                0.000244,
+                0.000244
+              ],
+              [
+                "fragmented_photos.py:read",
+                72,
+                0.000189,
+                0.003275
+              ],
+              [
+                "<built-in method builtins.len>",
+                544,
+                0.0001,
+                0.0001
+              ]
+            ],
+            "top_inclusive": [
+              [
+                "recovery_bottleneck_profile.py:<lambda>",
+                1,
+                3.1e-05,
+                0.090813
+              ],
+              [
+                "jpeg_fragments.py:recover_jpegs",
+                1,
+                0.000442,
+                0.090782
+              ],
+              [
+                "jpeg_fragments.py:marker_index",
+                1,
+                0.08088,
+                0.086631
+              ],
+              [
+                "recovery_bottleneck_profile.py:read",
+                80,
+                9.3e-05,
+                0.008055
+              ],
+              [
+                "<method 'read' of '_io.BufferedReader' objects>",
+                80,
+                0.007945,
+                0.007945
+              ],
+              [
+                "jpeg_fragments.py:header",
+                64,
+                0.000517,
+                0.003708
+              ],
+              [
+                "fragmented_photos.py:read",
+                72,
+                0.000189,
+                0.003275
+              ]
+            ]
+          },
+          "seconds_wall": [
+            0.089702,
+            0.086523,
+            0.095713
+          ],
+          "seconds_cpu": [
+            0.078125,
+            0.078125,
+            0.09375
+          ],
+          "median_wall": 0.089702,
+          "median_cpu": 0.078125
+        }
+      },
+      "csharp": [
+        {
+          "wall": 0.045677,
+          "cpu": 0.03125,
+          "allocated_current_thread": 4277176,
+          "worker_peak_working_set": 35241984,
+          "candidate_bytes": [],
+          "candidates": 0,
+          "exact": 0
+        },
+        {
+          "wall": 0.049362,
+          "cpu": 0.046875,
+          "allocated_current_thread": 4282224,
+          "worker_peak_working_set": 35364864,
+          "candidate_bytes": [],
+          "candidates": 0,
+          "exact": 0
+        },
+        {
+          "wall": 0.055597,
+          "cpu": 0.046875,
+          "allocated_current_thread": 4282224,
+          "worker_peak_working_set": 39632896,
+          "candidate_bytes": [],
+          "candidates": 0,
+          "exact": 0
+        }
+      ]
+    },
+    "64-invalid-png": {
+      "bytes": 8388608,
+      "source_sha256": "f6f67f6cd5a42126386d41aedf88e4a2257e31507a2a7e28c706599b8b1ca21e",
+      "expected_bytes": 0,
+      "expected_sha256": null,
+      "csharp": [
+        {
+          "wall": 0.062326,
+          "cpu": 0.046875,
+          "allocated_current_thread": 8477088,
+          "worker_peak_working_set": 35631104,
+          "candidate_bytes": [],
+          "candidates": 0,
+          "exact": 0
+        },
+        {
+          "wall": 0.045568,
+          "cpu": 0.046875,
+          "allocated_current_thread": 8490272,
+          "worker_peak_working_set": 39976960,
+          "candidate_bytes": [],
+          "candidates": 0,
+          "exact": 0
+        },
+        {
+          "wall": 0.048157,
+          "cpu": 0.03125,
+          "allocated_current_thread": 8482136,
+          "worker_peak_working_set": 46006272,
+          "candidate_bytes": [],
+          "candidates": 0,
+          "exact": 0
+        }
+      ]
+    },
+    "contiguous": {
+      "bytes": 8388608,
+      "source_sha256": "34b8eb3ff9b062d56fcbf38982dbb27c6ee19bf1725afb273fc1aececc6c4011",
+      "expected_bytes": 495927,
+      "expected_sha256": "ba35e401fb1d4fbc1ff398e59c61596080525a084b3e47335b2bd0d186c3aa7e",
+      "csharp": [
+        {
+          "wall": 0.065049,
+          "cpu": 0.046875,
+          "allocated_current_thread": 4433368,
+          "worker_peak_working_set": 35647488,
+          "candidate_bytes": [
+            495927
+          ],
+          "candidates": 1,
+          "exact": 1
+        },
+        {
+          "wall": 0.055404,
+          "cpu": 0.046875,
+          "allocated_current_thread": 4444232,
+          "worker_peak_working_set": 35835904,
+          "candidate_bytes": [
+            495927
+          ],
+          "candidates": 1,
+          "exact": 1
+        },
+        {
+          "wall": 0.054389,
+          "cpu": 0.046875,
+          "allocated_current_thread": 4444232,
+          "worker_peak_working_set": 40161280,
+          "candidate_bytes": [
+            495927
+          ],
+          "candidates": 1,
+          "exact": 1
+        }
+      ]
+    }
+  }
+}

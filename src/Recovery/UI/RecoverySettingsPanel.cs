@@ -68,8 +68,29 @@ namespace UsbRecovery
         {
             var card=new SurfaceCard{Width=510,Height=96,Margin=new Padding(5),Padding=new Padding(12)};
             var check=new CheckBox{Text=label,Checked=value,AutoSize=false,Dock=DockStyle.Top,Height=28,Font=new Font("Segoe UI",9.5F,FontStyle.Bold),Name="usb-option-"+code,Margin=System.Windows.Forms.Padding.Empty};
-            var description=new Label{Text=help,Dock=DockStyle.Fill,Font=new Font("Segoe UI",8.5F),ForeColor=UiTheme.Muted,Padding=new Padding(22,3,0,0)};card.Controls.Add(description);card.Controls.Add(check);choices.Add(code,check);panel.Controls.Add(card);tips.SetToolTip(check,help);tips.SetToolTip(description,help);card.Cursor=description.Cursor=Cursors.Hand;card.Click+=delegate{if(check.Enabled)check.Checked=!check.Checked;};description.Click+=delegate{if(check.Enabled)check.Checked=!check.Checked;};
+            var description=new Label{Text=help,Dock=DockStyle.Fill,Font=new Font("Segoe UI",8.5F),ForeColor=UiTheme.Muted,Padding=new Padding(22,3,0,0)};card.Controls.Add(description);card.Controls.Add(check);
+            // Give long method warnings enough room to wrap instead of losing
+            // their final lines at narrow widths or larger font/DPI settings.
+            EventHandler reflow = delegate { ResizeMethodCard(card, check, description); };
+            card.SizeChanged += reflow;
+            check.FontChanged += reflow;
+            description.FontChanged += reflow;
+            ResizeMethodCard(card, check, description);
+            choices.Add(code,check);panel.Controls.Add(card);tips.SetToolTip(check,help);tips.SetToolTip(description,help);card.Cursor=description.Cursor=Cursors.Hand;card.Click+=delegate{if(check.Enabled)check.Checked=!check.Checked;};description.Click+=delegate{if(check.Enabled)check.Checked=!check.Checked;};
         }
+        static void ResizeMethodCard(SurfaceCard card, CheckBox check, Label description)
+        {
+            if (card.Width <= card.Padding.Horizontal) return;
+            int width = card.ClientSize.Width - card.Padding.Horizontal;
+            var flags = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl;
+            int title = TextRenderer.MeasureText(check.Text, check.Font, new Size(Math.Max(24, width - 25), 32767), flags).Height + 8;
+            check.Height = Math.Max(28, title);
+            int detail = TextRenderer.MeasureText(description.Text, description.Font,
+                new Size(Math.Max(24, width - description.Padding.Horizontal - 4), 32767), flags).Height;
+            int height = Math.Max(96, card.Padding.Vertical + check.Height + detail + description.Padding.Vertical + 8);
+            if (card.Height != height) card.Height = height;
+        }
+
         public void ApplyProfile(string profile)
         {
             var value=new RecoveryOptions();

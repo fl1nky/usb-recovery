@@ -61,11 +61,12 @@ namespace UsbRecovery
         { return value != null && value.Length == 32 && value.All(x => x >= '0' && x <= '9' || x >= 'a' && x <= 'f'); }
         static string Hex(byte[] value) { return BitConverter.ToString(value).Replace("-", "").ToLowerInvariant(); }
         static string Hash(byte[] value) { using (var sha = SHA256.Create()) return Hex(sha.ComputeHash(value)); }
-        string Hash(Stream value)
+        static string Hash(byte[] value, int length) { using (var sha = SHA256.Create()) return Hex(sha.ComputeHash(value, 0, length)); }
+        string Hash(Stream value, byte[] workspace = null)
         {
             value.Position = 0;
             using (var sha = SHA256.Create()) {
-                byte[] bytes = new byte[UnitBytes]; int count;
+                byte[] bytes = workspace ?? new byte[(int)Math.Min(UnitBytes, Math.Max(1L, value.Length))]; int count;
                 while ((count = value.Read(bytes, 0, bytes.Length)) != 0) { cancel.ThrowIfCancellationRequested(); sha.TransformBlock(bytes, 0, count, bytes, 0); }
                 sha.TransformFinalBlock(new byte[0], 0, 0); return Hex(sha.Hash);
             }
@@ -191,10 +192,10 @@ namespace UsbRecovery
             string path = RecoveryCatalog.SafeFile(context.Directory, context.Method + ".state/work/copy-" + id + ".partial");
             Directory.CreateDirectory(Path.GetDirectoryName(path)); return new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read);
         }
-        byte[] ReadMapped(long at, int length)
+        void ReadMapped(long at, int length, byte[] bytes)
         {
-            Guard(); byte[] bytes = new byte[length];
-            if (plan.Resident != null) { Buffer.BlockCopy(plan.Resident, checked((int)at), bytes, 0, length); return bytes; }
+            Guard();
+            if (plan.Resident != null) { Buffer.BlockCopy(plan.Resident, checked((int)at), bytes, 0, length); return; }
             int done = 0;
             foreach (var range in plan.Ranges) {
                 if (at >= range.LogicalOffset + range.Length) continue;
@@ -202,50 +203,60 @@ namespace UsbRecovery
                 if (range.ImageOffset >= 0) {
                     input.Position = range.ImageOffset + within; int read = 0;
                     while (read < count) { Guard(); int n = input.Read(bytes, done + read, count - read); if (n == 0) throw new EndOfStreamException("MAPPED_FILE_SHORT_READ"); read += n; }
+                } else {
+                    // A reused buffer may contain data from a previous unit.
+                    Array.Clear(bytes, done, count);
                 }
-                done += count; at += count; if (done == length) return bytes;
+                done += count; at += count; if (done == length) return;
             }
             throw new IOException("MAPPED_FILE_RANGE_INVALID");
         }
-        void VerifyWork(FileStream file)
+        void VerifyWork(FileStream file, byte[] bytes)
         {
             long allowance = state.WorkBytes < state.Next ? ledger.Records.First(x => x.At == state.WorkBytes).Length : Math.Min(UnitBytes, size - state.Next);
             if (file.Length < state.WorkBytes || file.Length - state.WorkBytes > allowance) throw new IOException("MAPPED_FILE_WORK_CHANGED");
             file.Position = 0;
             foreach (var fact in ledger.Records) {
                 if (fact.At >= state.WorkBytes) break;
-                byte[] bytes = new byte[fact.Length]; int done = 0;
-                while (done < bytes.Length) { Guard(); int n = file.Read(bytes, done, bytes.Length - done); if (n == 0) throw new IOException("MAPPED_FILE_WORK_CHANGED"); done += n; }
-                if (Hash(bytes) != fact.Sha256) throw new IOException("MAPPED_FILE_WORK_CHANGED");
+                int done = 0;
+                while (done < fact.Length) { Guard(); int n = file.Read(bytes, done, fact.Length - done); if (n == 0) throw new IOException("MAPPED_FILE_WORK_CHANGED"); done += n; }
+                if (Hash(bytes, fact.Length) != fact.Sha256) throw new IOException("MAPPED_FILE_WORK_CHANGED");
             }
         }
-        FileStream OpenWork()
+        FileStream OpenWork(byte[] bytes)
         {
             if (!File.Exists(WorkFile())) {
                 var next = Clone(); next.WorkId = Guid.NewGuid().ToString("N"); next.WorkBytes = 0; next.Repairing = next.Next != 0;
                 using (var created = Create(next.WorkId)) { created.Flush(true); Save(next); }
             }
             var file = new FileStream(WorkFile(), FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
-            try { VerifyWork(file); return file; } catch { file.Dispose(); throw; }
+            try { VerifyWork(file, bytes); return file; } catch { file.Dispose(); throw; }
         }
-        void WriteUnit(FileStream file, byte[] bytes)
+        void WriteUnit(FileStream file, byte[] bytes, int length)
         {
-            Guard(); int tail = (int)(file.Length - state.WorkBytes);
+            Guard(); long tail = file.Length - state.WorkBytes;
+            if (tail < 0 || tail > length) throw new IOException("MAPPED_FILE_WORK_CHANGED");
             if (tail != 0) {
-                file.Position = state.WorkBytes; byte[] existing = new byte[tail]; int done = 0;
-                while (done < tail) { Guard(); int n = file.Read(existing, done, tail - done); if (n == 0) throw new IOException("MAPPED_FILE_WORK_CHANGED"); done += n; }
-                if (!existing.SequenceEqual(bytes.Take(tail))) throw new IOException("MAPPED_FILE_WORK_CHANGED");
+                file.Position = state.WorkBytes;
+                // Validate an unacknowledged tail without allocating another large unit.
+                byte[] existing = new byte[Math.Min((int)tail, 64 * 1024)]; int done = 0;
+                while (done < tail) {
+                    Guard(); int n = file.Read(existing, 0, Math.Min(existing.Length, (int)tail - done));
+                    if (n == 0) throw new IOException("MAPPED_FILE_WORK_CHANGED");
+                    for (int i = 0; i < n; i++) if (existing[i] != bytes[done + i]) throw new IOException("MAPPED_FILE_WORK_CHANGED");
+                    done += n;
+                }
             }
-            file.Position = state.WorkBytes; file.Write(bytes, 0, bytes.Length); file.SetLength(state.WorkBytes + bytes.Length); file.Flush(true);
+            file.Position = state.WorkBytes; file.Write(bytes, 0, length); file.SetLength(state.WorkBytes + length); file.Flush(true);
         }
-        FileStream ExistingOutput()
+        FileStream ExistingOutput(byte[] bytes)
         {
             if (plan.ContentAddressed && state.Phase == "copy") return null;
             string path = Destination(); if (Directory.Exists(path)) throw new IOException("MAPPED_FILE_OUTPUT_CHANGED");
             if (!File.Exists(path)) return null;
             if (state.Phase == "copy") throw new IOException("MAPPED_FILE_OUTPUT_UNPLANNED");
             var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            try { if (file.Length != size || Hash(file) != state.Sha256) throw new IOException("MAPPED_FILE_OUTPUT_CHANGED"); return file; }
+            try { if (file.Length != size || Hash(file, bytes) != state.Sha256) throw new IOException("MAPPED_FILE_OUTPUT_CHANGED"); return file; }
             catch { file.Dispose(); throw; }
         }
         string Published()
@@ -263,26 +274,32 @@ namespace UsbRecovery
                 if (size == 0 && plan.ExpectedSha256 != null && plan.ExpectedSha256 != initial.Sha256) throw new IOException("MAPPED_FILE_EXPECTED_HASH_MISMATCH");
                 using (var created = Create(initial.WorkId)) { created.Flush(true); Save(initial); }
             }
-            using (var existing = ExistingOutput()) if (existing != null) return Published();
-            using (var file = OpenWork()) {
+            // Scratch space is bounded by the copy unit, not the file length.
+            // Every copy/hash uses only the logical length, including the last unit.
+            byte[] bytes = new byte[(int)Math.Min(UnitBytes, Math.Max(1L, size))];
+            using (var existing = ExistingOutput(bytes)) if (existing != null) return Published();
+            using (var file = OpenWork(bytes)) {
                 foreach (var fact in ledger.Records) {
                     if (fact.At < state.WorkBytes) continue;
-                    byte[] bytes = ReadMapped(fact.At, fact.Length); if (Hash(bytes) != fact.Sha256) throw new IOException("MAPPED_FILE_REPAIR_CHANGED");
-                    WriteUnit(file, bytes); var next = Clone(); next.WorkBytes += bytes.Length; next.Repairing = next.WorkBytes != next.Next; Save(next);
+                    ReadMapped(fact.At, fact.Length, bytes); if (Hash(bytes, fact.Length) != fact.Sha256) throw new IOException("MAPPED_FILE_REPAIR_CHANGED");
+                    WriteUnit(file, bytes, fact.Length); var next = Clone(); next.WorkBytes += fact.Length; next.Repairing = next.WorkBytes != next.Next; Save(next);
                 }
                 while (state.Next < size) {
-                    byte[] bytes = ReadMapped(state.Next, (int)Math.Min(UnitBytes, size - state.Next)); WriteUnit(file, bytes);
-                    var next = Clone(); long at = next.Next; next.Next = next.WorkBytes = next.Next + bytes.Length;
-                    if (next.Next == size) { next.Phase = "ready"; next.Sha256 = Hash(file);
+                    int length = (int)Math.Min(UnitBytes, size - state.Next);
+                    ReadMapped(state.Next, length, bytes); WriteUnit(file, bytes, length);
+                    var next = Clone(); long at = next.Next; next.Next = next.WorkBytes = next.Next + length;
+                    // Hash the unit before the whole-file hash overwrites the scratch buffer.
+                    var fact = new CopyFact { At = at, Length = length, Sha256 = Hash(bytes, length) };
+                    if (next.Next == size) { next.Phase = "ready"; next.Sha256 = Hash(file, bytes);
                         if (plan.ExpectedSha256 != null && plan.ExpectedSha256 != next.Sha256) throw new IOException("MAPPED_FILE_EXPECTED_HASH_MISMATCH"); }
-                    Save(next, new CopyFact { At = at, Length = bytes.Length, Sha256 = Hash(bytes) });
+                    Save(next, fact);
                 }
-                if (Hash(file) != state.Sha256) throw new IOException("MAPPED_FILE_WORK_CHANGED");
+                if (Hash(file, bytes) != state.Sha256) throw new IOException("MAPPED_FILE_WORK_CHANGED");
             }
             Guard();
-            if (plan.ContentAddressed) using (var existing = ExistingOutput()) if (existing != null) return Published();
+            if (plan.ContentAddressed) using (var existing = ExistingOutput(bytes)) if (existing != null) return Published();
             string destination = Destination(); Directory.CreateDirectory(Path.GetDirectoryName(destination)); File.Move(WorkFile(), destination);
-            using (var final = ExistingOutput()) { if (final == null) throw new IOException("MAPPED_FILE_OUTPUT_MISSING"); return Published(); }
+            using (var final = ExistingOutput(bytes)) { if (final == null) throw new IOException("MAPPED_FILE_OUTPUT_MISSING"); return Published(); }
         }
         public void Dispose() { if (disposed) return; disposed = true; if (sourceLease != null) sourceLease.Dispose(); }
     }

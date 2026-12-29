@@ -27,12 +27,9 @@ namespace UsbRecovery
 
         void ShowRunStatus()
         {
-            var layout = runStatusCard.Parent.Parent as TableLayoutPanel;
-            if (layout != null && layout.RowStyles[5].Height == 0)
-            {
-                layout.RowStyles[5].Height = 118;
-                runStatusCard.Parent.Visible = true;
-            }
+            runStatusShown = true;
+            runStatusCard.Parent.Visible = true;
+            ReflowRecoveryViewport();
         }
 
         void RequestRecoveryStop()
