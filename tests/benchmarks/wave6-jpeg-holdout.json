@@ -1,0 +1,343 @@
+{
+  "schema": 1,
+  "scope": "generated held-back JPEGs, actual Python fragmented stage only; not commercial, NIST or physical media",
+  "baseline_commit": "2353073f57595664e9289167b3db9a108ad90abd",
+  "manifest_sha256": "0b1bceb91947cb6482284528850f9f7539fb0ffb24a29994b9a6363ea4e9d5d4",
+  "fixtures": [
+    {
+      "case": "I1",
+      "stratum": "intact",
+      "image_bytes": 4096,
+      "image_sha256": "cfe185241cd543333a5ccffe324ba6515b4d0fe6b60648e9593419c0db07784b",
+      "oracle": [
+        {
+          "bytes": 3236,
+          "sha256": "d0041ea14e5922b79b2a5f1565f7a690f9ac801d748311ccdf5228dfb44d6174"
+        }
+      ]
+    },
+    {
+      "case": "I2",
+      "stratum": "intact",
+      "image_bytes": 4608,
+      "image_sha256": "76c874e29e570518e9450f02991c800eccc7a887443b9f18ff9d284dfe533626",
+      "oracle": [
+        {
+          "bytes": 4408,
+          "sha256": "343fca17a4187df7f87a5e651a6f0583c06b4111d6d71809b16b53c6d7c968ab"
+        }
+      ]
+    },
+    {
+      "case": "G1",
+      "stratum": "single-gap",
+      "image_bytes": 7680,
+      "image_sha256": "d5d20e183f5e7d8af5bf3cf9b07531187eaf181c09d12fa75ee8d922a25ecb69",
+      "oracle": [
+        {
+          "bytes": 3236,
+          "sha256": "d0041ea14e5922b79b2a5f1565f7a690f9ac801d748311ccdf5228dfb44d6174"
+        }
+      ]
+    },
+    {
+      "case": "G2",
+      "stratum": "single-gap",
+      "image_bytes": 5632,
+      "image_sha256": "0b0710bcadfddb09127a113509c7079a747c72cfb02128b7bc81e7d0cd195ae2",
+      "oracle": [
+        {
+          "bytes": 3230,
+          "sha256": "3e461cbb7a30c959dd8fb1d79cd25d5a325f8f0484c0324b75e717c2c5a93ca5"
+        }
+      ]
+    },
+    {
+      "case": "G3",
+      "stratum": "single-gap",
+      "image_bytes": 5632,
+      "image_sha256": "f44901cc5d3ba4fcdeb59d5b3d1a72b03fec1ab77458338d70e6dfd560fb70db",
+      "oracle": [
+        {
+          "bytes": 3265,
+          "sha256": "f2ef1b2ef2c3a9aef0bc6b4cb2c9eca7d48643e306670ebcc398dd810b54f114"
+        }
+      ]
+    },
+    {
+      "case": "G4",
+      "stratum": "single-gap",
+      "image_bytes": 5120,
+      "image_sha256": "498c9bd0edff5058a3782541de43e9700fdaaa2efa95c7787dc96ba7c6a5e76f",
+      "oracle": [
+        {
+          "bytes": 3570,
+          "sha256": "b50884af8cd46547222d28f911e197fb4d22397b87c7bd3dddf2c61f346b66f3"
+        }
+      ]
+    },
+    {
+      "case": "G5",
+      "stratum": "single-gap",
+      "image_bytes": 5632,
+      "image_sha256": "d55218e5a7177168295d1e8d98708e6cbfce3436b1eb686fb3c0fe8c11783a22",
+      "oracle": [
+        {
+          "bytes": 3265,
+          "sha256": "f2ef1b2ef2c3a9aef0bc6b4cb2c9eca7d48643e306670ebcc398dd810b54f114"
+        }
+      ]
+    },
+    {
+      "case": "M1",
+      "stratum": "missing",
+      "image_bytes": 4608,
+      "image_sha256": "857f7bce39243a87baac26c8fc3865a78a6893b862200d267f8f546d45565658",
+      "oracle": [
+        {
+          "bytes": 3236,
+          "sha256": "d0041ea14e5922b79b2a5f1565f7a690f9ac801d748311ccdf5228dfb44d6174"
+        }
+      ]
+    },
+    {
+      "case": "M2",
+      "stratum": "missing",
+      "image_bytes": 4608,
+      "image_sha256": "09ee68482a4236792aad47e9f704d044c74a0610411aa67f1761096cf02733bf",
+      "oracle": [
+        {
+          "bytes": 3265,
+          "sha256": "f2ef1b2ef2c3a9aef0bc6b4cb2c9eca7d48643e306670ebcc398dd810b54f114"
+        }
+      ]
+    },
+    {
+      "case": "A1",
+      "stratum": "ambiguous",
+      "image_bytes": 8704,
+      "image_sha256": "3337bc166401ad4878b0584503a47aedd8c8f94e4ecd650cc4b7b90187eff497",
+      "oracle": [
+        {
+          "bytes": 3236,
+          "sha256": "d0041ea14e5922b79b2a5f1565f7a690f9ac801d748311ccdf5228dfb44d6174"
+        },
+        {
+          "bytes": 3232,
+          "sha256": "cbb12ab31ab403cd79740abc6949b3f091642ad15abd93c91b8cb3164e891847"
+        }
+      ]
+    }
+  ],
+  "score_policy": {
+    "single-gap": "exact original size + SHA, one score per case; independent from report status",
+    "intact": "expect no fragmented export; no claim about separate contiguous stage",
+    "missing": "no unique/full file attribution; distinguish any emitted structural output and original-byte matches",
+    "ambiguous": "two distinct oracle JPEGs; abstention or explicitly ambiguous candidates safe; unqualified structural export is an ambiguity miss, not proof of actual false ownership"
+  },
+  "observations": {
+    "base": {
+      "helpers_lf_sha256": "7217e21af58a68251e9e4de178c0ad84495bf2cb0fef26b2d65e7b2989d50523",
+      "totals": {
+        "cases": 10,
+        "scored": 10,
+        "single_gap_cases_scored": 5,
+        "single_gap_exact": 1,
+        "intact_cases_with_fragmented_exports": 0,
+        "missing_cases_with_nonpartial_exports": 0,
+        "ambiguous_cases_abstained": 0,
+        "ambiguous_cases_with_ambiguous_exports": 0,
+        "ambiguous_cases_with_ambiguity_skip": 0,
+        "ambiguous_cases_with_unqualified_structural_exports": 1,
+        "exports_outside_oracle": 2,
+        "exports_total": 3
+      },
+      "scores": {
+        "I1": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "I2": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "G1": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "G2": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "G3": {
+          "scan": "complete",
+          "exports": [
+            {
+              "sha256": "520b0d090c01a16d9836437028c7ca0427eb3f56e499df24b658e01a02f2e3de",
+              "bytes": 2753,
+              "status": "jpeg_gap_structural_candidate",
+              "class": "structural",
+              "oracle_match": false
+            }
+          ],
+          "skipped": {}
+        },
+        "G4": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "G5": {
+          "scan": "complete",
+          "exports": [
+            {
+              "sha256": "f2ef1b2ef2c3a9aef0bc6b4cb2c9eca7d48643e306670ebcc398dd810b54f114",
+              "bytes": 3265,
+              "status": "jpeg_gap_structural_candidate",
+              "class": "structural",
+              "oracle_match": true
+            }
+          ],
+          "skipped": {}
+        },
+        "M1": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "M2": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "A1": {
+          "scan": "complete",
+          "exports": [
+            {
+              "sha256": "5937c7e075f371ee64a3d6c396fa5c651bd55ff6042034ad87bdec0138f95872",
+              "bytes": 3195,
+              "status": "jpeg_restart_structural_candidate",
+              "class": "structural",
+              "oracle_match": false
+            }
+          ],
+          "skipped": {}
+        }
+      }
+    },
+    "candidate": {
+      "helpers_lf_sha256": "c60c471ef5a1c4e2d71b0c2193506c61ad3b695da5831671b8e6eee7221e04ec",
+      "totals": {
+        "cases": 10,
+        "scored": 10,
+        "single_gap_cases_scored": 5,
+        "single_gap_exact": 2,
+        "intact_cases_with_fragmented_exports": 0,
+        "missing_cases_with_nonpartial_exports": 0,
+        "ambiguous_cases_abstained": 1,
+        "ambiguous_cases_with_ambiguous_exports": 0,
+        "ambiguous_cases_with_ambiguity_skip": 1,
+        "ambiguous_cases_with_unqualified_structural_exports": 0,
+        "exports_outside_oracle": 0,
+        "exports_total": 2
+      },
+      "scores": {
+        "I1": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "I2": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "G1": {
+          "scan": "complete",
+          "exports": [
+            {
+              "sha256": "d0041ea14e5922b79b2a5f1565f7a690f9ac801d748311ccdf5228dfb44d6174",
+              "bytes": 3236,
+              "status": "jpeg_gap_structural_candidate",
+              "class": "structural",
+              "oracle_match": true
+            }
+          ],
+          "skipped": {}
+        },
+        "G2": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "G3": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {
+            "jpeg_uniform_gap_cross_model_ambiguous": 1
+          }
+        },
+        "G4": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "G5": {
+          "scan": "complete",
+          "exports": [
+            {
+              "sha256": "f2ef1b2ef2c3a9aef0bc6b4cb2c9eca7d48643e306670ebcc398dd810b54f114",
+              "bytes": 3265,
+              "status": "jpeg_gap_structural_candidate",
+              "class": "structural",
+              "oracle_match": true
+            }
+          ],
+          "skipped": {}
+        },
+        "M1": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "M2": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {}
+        },
+        "A1": {
+          "scan": "complete",
+          "exports": [],
+          "skipped": {
+            "jpeg_uniform_gap_cross_model_ambiguous": 1
+          }
+        }
+      }
+    }
+  },
+  "environment": {
+    "python": "3.14.0",
+    "pillow": "11.3.0",
+    "libjpeg_turbo": "3.1.1",
+    "native_optins": false,
+    "jpeg_api": "8.0"
+  },
+  "sources": "SHA-256 of canonical JSON mapping the eight Python helper basenames for the actual fragmented_photos stage to SHA-256 of LF-normalized source bytes",
+  "repetitions_per_receipted_version": 2,
+  "frozen_candidate_jpeg_fragments_lf_sha256": "fa0036e4655f0ae9a3010c35bd9ebb662a4a1937b664e167446fc51da7466e5d",
+  "source_files": [
+    "fragmented_photos.py",
+    "jpeg_entropy_native.py",
+    "jpeg_fragments.py",
+    "jpeg_sector_runs.py",
+    "png_fragments.py",
+    "png_sector_index.py",
+    "png_streaming.py",
+    "recovery_checkpoint.py"
+  ],
+  "observer_note": "Native skip counters were recorded separately from all exported candidates; neither bytes nor scoring oracles changed."
+}

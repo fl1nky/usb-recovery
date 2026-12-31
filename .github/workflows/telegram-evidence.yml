@@ -5,7 +5,9 @@ on:
     paths:
       - 'src/Recovery/Forensics/**'
       - 'src/Recovery/Infrastructure/CommandLineHandler.cs'
+      - 'src/Recovery/Infrastructure/TelegramAnalysisService.cs'
       - 'src/Recovery/Infrastructure/LocalWebServer.cs'
+      - 'helpers/recovery_engine/telegram_*.py'
       - 'tests/Telegram*'
       - 'tests/CourtReportGeneratorTests.cs'
       - 'tests/SqliteCarverTests.cs'
@@ -49,6 +51,15 @@ jobs:
           $env:__COMPAT_LAYER = 'RunAsInvoker'
           python tests/TelegramEvidenceIntegrationTests.py --exe .build/app/USB-Recovery.exe --work .build/telegram-evidence-ci
           if ($LASTEXITCODE -ne 0) { throw 'Telegram evidence CLI checks failed' }
+      - name: Check authorized offline iOS Postbox artifacts
+        shell: powershell
+        run: |
+          python -m pip install regex==2026.9.29
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned test dependency unavailable' }
+          python -B tests/TelegramPostboxTests.py
+          if ($LASTEXITCODE -ne 0) { throw 'Postbox evidence regressions failed' }
+          python -B -W error::ResourceWarning tests/TelegramIosBackupInventoryTests.py
+          if ($LASTEXITCODE -ne 0) { throw 'iOS backup inventory regressions failed' }
       - name: Check dashboard evidence rendering without a browser
         shell: powershell
         run: |

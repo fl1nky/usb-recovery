@@ -28,6 +28,7 @@ namespace UsbRecovery
         {
             public string Name, Path, Url, Extension, Status, Detail, Sha256, Captured, Thumbnail;
             public long Bytes;
+            internal string AssemblyStatus;
             public int Width, Height, Copies;
             public List<string> OtherPaths = new List<string>();
             public List<string> OtherUrls = new List<string>();
@@ -61,9 +62,10 @@ namespace UsbRecovery
                 if (!String.IsNullOrEmpty(item.Sha256) && !inspectedHashes.ContainsKey(item.Sha256)) inspectedHashes.Add(item.Sha256, new Item { Sha256 = item.Sha256, Extension = item.Extension, Status = item.Status, Detail = item.Detail, Width = item.Width, Height = item.Height, Captured = item.Captured, Thumbnail = item.Thumbnail });
                 SourceHints(item);
                 var origin = evidence.For(item.Path);
-                if(origin!=null&&origin.VerificationStatus=="jpeg_gap_ambiguous_candidate"&&origin.VerifiedBytes==item.Bytes&&String.Equals(origin.VerifiedSha256,item.Sha256,StringComparison.OrdinalIgnoreCase)){
-                    if(item.Status=="decoded")item.Status="ambiguous";
-                    item.Detail+=" Сохранились разные допустимые сборки JPEG. Исходный вариант и его размещение неизвестны; сохранены не более двух примеров, остальные варианты не перечислены полностью. Открытие не подтверждает исходные байты.";
+                if (origin != null && origin.VerifiedBytes == item.Bytes && item.Sha256 != null
+                    && String.Equals(origin.VerifiedSha256, item.Sha256, StringComparison.OrdinalIgnoreCase)) {
+                    if (origin.VerificationStatus == "jpeg_gap_ambiguous_candidate") SetAssemblyStatus(item, "ambiguous");
+                    else if (origin.VerificationStatus == "progressive_partial_precision_candidate") SetAssemblyStatus(item, "partial_precision");
                 }
                 items.Add(item);
                 visited++;
@@ -73,7 +75,7 @@ namespace UsbRecovery
             var groups = items.GroupBy(i => String.IsNullOrEmpty(i.Sha256) ? "path:" + i.Path : "sha256:" + i.Sha256, StringComparer.Ordinal).Select(g => Best(g)).ToList();
             groups.Sort(delegate(Item a, Item b) { int rank = StatusRank(b.Status).CompareTo(StatusRank(a.Status)); return rank != 0 ? rank : StringComparer.OrdinalIgnoreCase.Compare(a.Path, b.Path); });
             var serializer = new JavaScriptSerializer { MaxJsonLength = Int32.MaxValue, RecursionLimit = 100 };
-            string data = serializer.Serialize(new { schema = 1, generatedUtc = DateTime.UtcNow.ToString("o"), candidates = items.Count, unique = groups.Count, decoded = groups.Count(i => i.Status == "decoded"), partial = groups.Count(i => i.Status == "partial"), items = groups });
+            string data = serializer.Serialize(new { schema = 1, generatedUtc = DateTime.UtcNow.ToString("o"), candidates = items.Count, unique = groups.Count, decoded = groups.Count(i => i.Status == "decoded"), partial = groups.Count(i => i.Status == "partial"), partialPrecision = groups.Count(i => i.Status == "partial_precision"), items = groups });
             WriteAtomic(System.IO.Path.Combine(root, "photo-catalog.json"), data, cancel);
             WriteAtomic(System.IO.Path.Combine(root, "photo-catalog.csv"), Csv(items), cancel);
             string html = Html(serializer.Serialize(groups), items.Count, groups.Count);
@@ -132,17 +134,20 @@ namespace UsbRecovery
         {
             string relative = path.Substring(root.Length + 1).Replace('\\', '/');
             var item = new Item { Name = System.IO.Path.GetFileName(path), Path = relative, Url = Url(relative), Extension = System.IO.Path.GetExtension(path).ToLowerInvariant(), Status = "unreadable", Detail = "Файл не удалось проверить.", Captured = "", Thumbnail = "", Copies = 1 };
+            // On Windows this sharing mode keeps the observed bytes stable from the
+            // digest through the rendered thumbnail. Do not reopen by path between checks.
+            FileStream source = null;
             try
             {
-                item.Bytes = new FileInfo(path).Length;
+                source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536);
+                item.Bytes = source.Length;
                 if (item.Bytes <= 0) { item.Detail = "Пустой файл."; return item; }
                 if (item.Bytes > MaximumFileBytes) { item.Status = "limited"; item.Detail = "Больше 128 МиБ: автоматическое открытие пропущено. Проверьте во внешнем просмотрщике."; return item; }
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536))
                 using (var sha = SHA256.Create())
                 {
                     byte[] buffer = new byte[65536];
                     int read;
-                    while ((read = stream.Read(buffer, 0, buffer.Length)) > 0) { cancel.ThrowIfCancellationRequested(); sha.TransformBlock(buffer, 0, read, buffer, 0); }
+                    while ((read = source.Read(buffer, 0, buffer.Length)) > 0) { cancel.ThrowIfCancellationRequested(); sha.TransformBlock(buffer, 0, read, buffer, 0); }
                     sha.TransformFinalBlock(new byte[0], 0, 0);
                     item.Sha256 = BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
                 }
@@ -160,15 +165,15 @@ namespace UsbRecovery
                     item.Detail = "Нужен внешний просмотрщик для HEIC/RAW/WebP/AVIF. Содержимое и целостность не проверены.";
                     return item;
                 }
-                Probe probe;
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536)) probe = ReadProbe(stream, cancel);
+                source.Position = 0;
+                Probe probe = ReadProbe(source, cancel);
                 if (probe == null) { item.Detail = "Заголовок изображения не распознан; возможно ложное совпадение."; return item; }
                 item.Width = probe.Width;
                 item.Height = probe.Height;
                 if (!WithinLimits(probe.Width, probe.Height)) { item.Status = "limited"; item.Detail = "Размер изображения неизвестен или превышает предел: 32 768 по стороне и 60 млн пикселей. Проверьте отдельно."; return item; }
                 cancel.ThrowIfCancellationRequested();
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536))
-                using (Image decoded = Image.FromStream(stream, false, true))
+                source.Position = 0;
+                using (Image decoded = Image.FromStream(source, false, true))
                 {
                     if (!WithinLimits(decoded.Width, decoded.Height)) { item.Status = "limited"; item.Detail = "Размер изображения превышает предел безопасного предпросмотра."; return item; }
                     item.Width = decoded.Width;
@@ -208,6 +213,7 @@ namespace UsbRecovery
                 item.Detail = "Декодер не смог открыть изображение: файл повреждён, неполон или является ложным совпадением.";
                 item.Thumbnail = "";
             }
+            finally { if (source != null) source.Dispose(); }
             return item;
         }
 
@@ -388,7 +394,19 @@ namespace UsbRecovery
             }
             return "";
         }
-        static int StatusRank(string status) { return status == "decoded" ? 5 : status == "partial" ? 4 : status == "ambiguous" || status == "viewer" ? 3 : status == "limited" ? 2 : 1; }
+        // Keep decoder success separate from what the recovered JPEG actually
+        // contains. Bind the report to these bytes before propagating a warning
+        // across byte-identical copies; a filename alone is not evidence.
+        static void SetAssemblyStatus(Item item, string status)
+        {
+            if (item.AssemblyStatus == status || item.AssemblyStatus == "ambiguous") return;
+            item.AssemblyStatus = status;
+            if (item.Status == "decoded" || item.Status == "partial_precision") item.Status = status;
+            item.Detail += status == "ambiguous"
+                ? " Сохранились разные допустимые сборки JPEG. Исходный вариант и его размещение неизвестны; сохранены не более двух примеров, остальные варианты не перечислены полностью. Открытие не подтверждает исходные байты."
+                : " По отчёту сборки этот progressive JPEG содержит не все уровни точности. Миниатюра может открываться, но недостающие детали не восстановлены.";
+        }
+        static int StatusRank(string status) { return status == "decoded" ? 5 : status == "partial" || status == "partial_precision" ? 4 : status == "ambiguous" || status == "viewer" ? 3 : status == "limited" ? 2 : 1; }
         static void SourceHints(Item item)
         {
             if (!item.Path.StartsWith("filesystem/", StringComparison.OrdinalIgnoreCase)) return;
@@ -406,8 +424,9 @@ namespace UsbRecovery
         {
             var all = group.OrderByDescending(i => StatusRank(i.Status)).ThenByDescending(i => PathRank(i.Path)).ThenBy(i => i.Path, StringComparer.OrdinalIgnoreCase).ToList();
             Item best = all[0];
-            Item ambiguous = all.FirstOrDefault(i=>i.Status=="ambiguous");
-            if(ambiguous!=null){best.Status="ambiguous";best.Detail=ambiguous.Detail;}
+            Item witness = all.FirstOrDefault(i => i.AssemblyStatus == "ambiguous")
+                ?? all.FirstOrDefault(i => i.AssemblyStatus == "partial_precision");
+            if (witness != null) SetAssemblyStatus(best, witness.AssemblyStatus);
             best.Copies = all.Count;
             for (int i = 1; i < all.Count; i++) { best.OtherPaths.Add(all[i].Path); best.OtherUrls.Add(all[i].Url); }
             return best;
@@ -453,16 +472,16 @@ namespace UsbRecovery
             // Prevent a recovered filename from closing the script element. All visible strings use textContent.
             json = json.Replace("<", "\\u003c").Replace(">", "\\u003e").Replace("&", "\\u0026").Replace("\u2028", "\\u2028").Replace("\u2029", "\\u2029");
             return @"<!doctype html><html lang='ru'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><meta http-equiv='Content-Security-Policy' content=""default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; object-src 'none'; connect-src 'none'""><title>Найденные фотографии</title><style>
-*{box-sizing:border-box}body{font:16px system-ui,Segoe UI,sans-serif;margin:0;background:#f3f5fa;color:#182744}header,main{max-width:1250px;margin:auto;padding:24px}header{padding-bottom:12px}h1{font-size:28px;margin:0 0 10px}p{line-height:1.5;margin:10px 0}.muted,small{color:#56657e}.controls{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.controls label{display:flex;flex-direction:column;gap:5px;font-size:13px}input,select,button{font:inherit;padding:9px;border:1px solid #bcc8dc;border-radius:8px;background:white;color:#182744}input[type=search]{min-width:260px}input[type=number]{width:130px}button{cursor:pointer}button:disabled{opacity:.4;cursor:default}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}article{background:white;border-radius:12px;padding:12px;overflow:hidden;border:1px solid #dde4ef}img{width:100%;height:190px;object-fit:contain;background:#edf1f7;border-radius:7px}.placeholder{height:190px;display:flex;align-items:center;justify-content:center;text-align:center;background:#edf1f7;border-radius:7px;padding:14px;color:#56657e}a{color:#224dab;overflow-wrap:anywhere}article p{font-size:14px;margin:8px 0}article .name{font-weight:600;display:block;margin:10px 0 6px}.badge{display:inline-block;padding:4px 8px;border-radius:5px;background:#e5ecf7;font-size:12px}.decoded{background:#dff3e8;color:#236646}.ambiguous,.partial{background:#fff0cd;color:#7e5808}.unreadable{background:#f8e3e3;color:#8b3d3d}nav{display:flex;gap:14px;align-items:center;justify-content:center;margin:24px 0}details{font-size:13px;margin-top:9px}details div{padding-top:7px}#empty{padding:25px;text-align:center}noscript{display:block;padding:24px;background:#fff0cd}@media(max-width:650px){header,main{padding:16px}.controls{flex-direction:column}.controls input,.controls select{width:100%}}
-</style></head><body><header><h1>Найденные фотографии</h1><p>Проверено кандидатов: " + candidates + "; уникальных: " + unique + @". Одинаковые файлы объединены по SHA256 только в галерее: все копии сохранены в папках результатов.</p><p class='muted'>«Открывается» означает, что декодер прочитал изображение; это не гарантирует целостность всех пикселей и не доказывает, что файл был удалён. «Возможно неполный» — изображение читается, но структура JPEG/PNG повреждена. Дата съёмки берётся из EXIF, если она сохранилась; часовой пояс может быть неизвестен.</p><div class='controls'><label>Поиск по имени и пути<input id='query' type='search' placeholder='Например, бабушка или .jpg'></label><label>Состояние<select id='state'><option value='usable'>Открывающиеся и неполные</option><option value='all'>Все кандидаты</option><option value='decoded'>Открывается</option><option value='partial'>Возможно неполный</option><option value='ambiguous'>Исходный вариант неизвестен</option><option value='viewer'>Нужен просмотрщик</option><option value='unreadable'>Не читается</option><option value='limited'>Превышен предел проверки</option></select></label><label>Не меньше по ширине<input id='minwidth' type='number' min='0' step='100' value='0'></label><label>Не меньше по высоте<input id='minheight' type='number' min='0' step='100' value='0'></label><label>Дата съёмки от<input id='datefrom' type='date'></label><label>Сортировка<select id='sort'><option value='quality'>Открывающиеся сначала</option><option value='pixels'>Большие фотографии сначала</option><option value='date'>Новые по EXIF сначала</option><option value='name'>Имя файла</option><option value='size'>Размер файла</option></select></label></div><p><a href='photo-catalog.csv'>Полный список CSV</a> · <a href='photo-catalog.json'>Каталог JSON</a></p><p id='summary' aria-live='polite'></p></header><main><noscript>Включите JavaScript для локальной галереи или откройте полный список CSV. Интернет не требуется.</noscript><nav><button id='prev'>Назад</button><span id='page'></span><button id='next'>Далее</button></nav><div id='grid' class='grid'></div><p id='empty' hidden>По этим условиям фотографий нет. Выберите «Все кандидаты» или уменьшите ограничения.</p><nav><button id='prevbottom'>Назад</button><span id='pagebottom'></span><button id='nextbottom'>Далее</button></nav></main><script>
+*{box-sizing:border-box}body{font:16px system-ui,Segoe UI,sans-serif;margin:0;background:#f3f5fa;color:#182744}header,main{max-width:1250px;margin:auto;padding:24px}header{padding-bottom:12px}h1{font-size:28px;margin:0 0 10px}p{line-height:1.5;margin:10px 0}.muted,small{color:#56657e}.controls{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.controls label{display:flex;flex-direction:column;gap:5px;font-size:13px}input,select,button{font:inherit;padding:9px;border:1px solid #bcc8dc;border-radius:8px;background:white;color:#182744}input[type=search]{min-width:260px}input[type=number]{width:130px}button{cursor:pointer}button:disabled{opacity:.4;cursor:default}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}article{background:white;border-radius:12px;padding:12px;overflow:hidden;border:1px solid #dde4ef}img{width:100%;height:190px;object-fit:contain;background:#edf1f7;border-radius:7px}.placeholder{height:190px;display:flex;align-items:center;justify-content:center;text-align:center;background:#edf1f7;border-radius:7px;padding:14px;color:#56657e}a{color:#224dab;overflow-wrap:anywhere}article p{font-size:14px;margin:8px 0}article .name{font-weight:600;display:block;margin:10px 0 6px}.badge{display:inline-block;padding:4px 8px;border-radius:5px;background:#e5ecf7;font-size:12px}.decoded{background:#dff3e8;color:#236646}.ambiguous,.partial,.partial_precision{background:#fff0cd;color:#7e5808}.unreadable{background:#f8e3e3;color:#8b3d3d}nav{display:flex;gap:14px;align-items:center;justify-content:center;margin:24px 0}details{font-size:13px;margin-top:9px}details div{padding-top:7px}#empty{padding:25px;text-align:center}noscript{display:block;padding:24px;background:#fff0cd}@media(max-width:650px){header,main{padding:16px}.controls{flex-direction:column}.controls input,.controls select{width:100%}}
+</style></head><body><header><h1>Найденные фотографии</h1><p>Проверено кандидатов: " + candidates + "; уникальных: " + unique + @". Одинаковые файлы объединены по SHA256 только в галерее: все копии сохранены в папках результатов.</p><p class='muted'>«Открывается» означает, что декодер прочитал изображение; это не гарантирует целостность всех пикселей и не доказывает, что файл был удалён. «Возможно неполный» — изображение читается, но структура JPEG/PNG повреждена. Дата съёмки берётся из EXIF, если она сохранилась; часовой пояс может быть неизвестен.</p><div class='controls'><label>Поиск по имени и пути<input id='query' type='search' placeholder='Например, бабушка или .jpg'></label><label>Состояние<select id='state'><option value='usable'>Открывающиеся и неполные</option><option value='all'>Все кандидаты</option><option value='decoded'>Открывается</option><option value='partial'>Возможно неполный</option><option value='partial_precision'>Частичная точность JPEG</option><option value='ambiguous'>Исходный вариант неизвестен</option><option value='viewer'>Нужен просмотрщик</option><option value='unreadable'>Не читается</option><option value='limited'>Превышен предел проверки</option></select></label><label>Не меньше по ширине<input id='minwidth' type='number' min='0' step='100' value='0'></label><label>Не меньше по высоте<input id='minheight' type='number' min='0' step='100' value='0'></label><label>Дата съёмки от<input id='datefrom' type='date'></label><label>Сортировка<select id='sort'><option value='quality'>Открывающиеся сначала</option><option value='pixels'>Большие фотографии сначала</option><option value='date'>Новые по EXIF сначала</option><option value='name'>Имя файла</option><option value='size'>Размер файла</option></select></label></div><p><a href='photo-catalog.csv'>Полный список CSV</a> · <a href='photo-catalog.json'>Каталог JSON</a></p><p id='summary' aria-live='polite'></p></header><main><noscript>Включите JavaScript для локальной галереи или откройте полный список CSV. Интернет не требуется.</noscript><nav><button id='prev'>Назад</button><span id='page'></span><button id='next'>Далее</button></nav><div id='grid' class='grid'></div><p id='empty' hidden>По этим условиям фотографий нет. Выберите «Все кандидаты» или уменьшите ограничения.</p><nav><button id='prevbottom'>Назад</button><span id='pagebottom'></span><button id='nextbottom'>Далее</button></nav></main><script>
 'use strict';
 var items=" + json + @",page=0,pageSize=100,filtered=[];
-var labels={decoded:'Открывается',partial:'Возможно неполный',ambiguous:'Исходный вариант неизвестен',viewer:'Нужен просмотрщик',unreadable:'Не читается',limited:'Превышен предел проверки'};
-var ranks={decoded:5,partial:4,ambiguous:3,viewer:3,limited:2,unreadable:1};
+var labels={decoded:'Открывается',partial:'Возможно неполный',partial_precision:'Частичная точность JPEG',ambiguous:'Исходный вариант неизвестен',viewer:'Нужен просмотрщик',unreadable:'Не читается',limited:'Превышен предел проверки'};
+var ranks={decoded:5,partial:4,partial_precision:4,ambiguous:3,viewer:3,limited:2,unreadable:1};
 function el(tag,text,cls){var node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
 function input(id){return document.getElementById(id);}
 function link(url,text){var a=el('a',text);a.setAttribute('href',url);return a;}
-function update(){var q=input('query').value.toLowerCase(),state=input('state').value,w=Math.max(0,Number(input('minwidth').value)||0),h=Math.max(0,Number(input('minheight').value)||0),from=input('datefrom').value,sort=input('sort').value;filtered=items.filter(function(i){var names=[i.Path].concat(i.OtherPaths).join(' ').toLowerCase();return(!q||names.indexOf(q)>=0)&&(state==='all'||(state==='usable'?(i.Status==='decoded'||i.Status==='partial'||i.Status==='ambiguous'):i.Status===state))&&i.Width>=w&&i.Height>=h&&(!from||(i.Captured&&i.Captured.slice(0,10)>=from));});filtered.sort(function(a,b){if(sort==='pixels')return b.Width*b.Height-a.Width*a.Height;if(sort==='size')return b.Bytes-a.Bytes;if(sort==='date')return(b.Captured||'').localeCompare(a.Captured||'');if(sort==='name')return a.Name.localeCompare(b.Name);return(ranks[b.Status]||0)-(ranks[a.Status]||0)||b.Width*b.Height-a.Width*a.Height;});page=0;render();}
+function update(){var q=input('query').value.toLowerCase(),state=input('state').value,w=Math.max(0,Number(input('minwidth').value)||0),h=Math.max(0,Number(input('minheight').value)||0),from=input('datefrom').value,sort=input('sort').value;filtered=items.filter(function(i){var names=[i.Path].concat(i.OtherPaths).join(' ').toLowerCase();return(!q||names.indexOf(q)>=0)&&(state==='all'||(state==='usable'?(i.Status==='decoded'||i.Status==='partial'||i.Status==='partial_precision'||i.Status==='ambiguous'):i.Status===state))&&i.Width>=w&&i.Height>=h&&(!from||(i.Captured&&i.Captured.slice(0,10)>=from));});filtered.sort(function(a,b){if(sort==='pixels')return b.Width*b.Height-a.Width*a.Height;if(sort==='size')return b.Bytes-a.Bytes;if(sort==='date')return(b.Captured||'').localeCompare(a.Captured||'');if(sort==='name')return a.Name.localeCompare(b.Name);return(ranks[b.Status]||0)-(ranks[a.Status]||0)||b.Width*b.Height-a.Width*a.Height;});page=0;render();}
 function render(){var grid=input('grid');while(grid.firstChild)grid.removeChild(grid.firstChild);var pages=Math.max(1,Math.ceil(filtered.length/pageSize));page=Math.max(0,Math.min(page,pages-1));filtered.slice(page*pageSize,(page+1)*pageSize).forEach(function(i){var card=el('article'),a=link(i.Url);if(i.Thumbnail){var img=el('img');img.setAttribute('src',i.Thumbnail);img.setAttribute('alt',i.Name);img.setAttribute('loading','lazy');a.appendChild(img);}else a.appendChild(el('div','Предпросмотр недоступен','placeholder'));card.appendChild(a);card.appendChild(link(i.Url,i.Name));card.lastChild.className='name';card.appendChild(el('span',labels[i.Status]||i.Status,'badge '+i.Status));card.appendChild(el('p',(i.Width&&i.Height?i.Width+' × '+i.Height+' · ':'')+(i.Bytes/1048576).toFixed(2)+' МиБ'+(i.Copies>1?' · копий: '+i.Copies:'')));if(i.Captured)card.appendChild(el('p','Съёмка: '+i.Captured));card.appendChild(el('p',i.Detail,'muted'));var paths=el('details');paths.appendChild(el('summary','Путь и все копии'));var row=el('div');row.appendChild(link(i.Url,i.Path));paths.appendChild(row);i.OtherPaths.forEach(function(p,j){var r=el('div');r.appendChild(link(i.OtherUrls[j],p));paths.appendChild(r);});card.appendChild(paths);grid.appendChild(card);});input('summary').textContent='По фильтру: '+filtered.length+' из '+items.length+'. Не больше 100 карточек на странице.';input('page').textContent=input('pagebottom').textContent='Страница '+(page+1)+' из '+pages;input('prev').disabled=input('prevbottom').disabled=page===0;input('next').disabled=input('nextbottom').disabled=page+1>=pages;input('empty').hidden=filtered.length!==0;}
 ['query','state','minwidth','minheight','datefrom','sort'].forEach(function(id){input(id).addEventListener(id==='query'?'input':'change',update);});['prev','prevbottom'].forEach(function(id){input(id).addEventListener('click',function(){page--;render();window.scrollTo(0,0);});});['next','nextbottom'].forEach(function(id){input(id).addEventListener('click',function(){page++;render();window.scrollTo(0,0);});});update();
 </script></body></html>";

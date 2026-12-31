@@ -54,29 +54,78 @@ namespace UsbRecovery
             if(File.Exists(full) && (File.GetAttributes(full)&FileAttributes.ReparsePoint)!=0)throw new IOException("Файл-ссылка недопустим.");
             return full;
         }
+        sealed class PhotoObservation
+        {
+            public string Sha256, Status;
+            public long Bytes;
+        }
+
+        // A gallery is an optional cache of actual decoder observations. The same
+        // pathname can later refer to different bytes; neither its name nor a
+        // successful decode is evidence of an exact original.
+        static Dictionary<string, PhotoObservation> ReadPhotoObservations(string root)
+        {
+            var photos = new Dictionary<string, PhotoObservation>(StringComparer.OrdinalIgnoreCase);
+            try {
+                string path = SafeFile(root, "photo-catalog.json");
+                if (!File.Exists(path)) return photos;
+                using (var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (var reader = new StreamReader(file, Encoding.UTF8, true)) {
+                    if (file.Length > 128L * 1024 * 1024) return photos;
+                    var index = Json().Deserialize<Dictionary<string, object>>(reader.ReadToEnd());
+                    object raw, schema;
+                    if (index == null || !index.TryGetValue("schema", out schema) || !(schema is int) || (int)schema != 1
+                        || !index.TryGetValue("items", out raw)) return photos;
+                    var rows = raw as System.Collections.IList;
+                    if (rows == null || rows.Count > 100000) return photos;
+                    foreach (var value in rows) {
+                        var row = value as Dictionary<string, object>;
+                        object name, status, sha, bytes;
+                        if (row == null || !row.TryGetValue("Path", out name) || String.IsNullOrEmpty(name as string)
+                            || !row.TryGetValue("Status", out status) || !(status is string)
+                            || !row.TryGetValue("Sha256", out sha) || !(sha is string) || ((string)sha).Length != 64
+                            || !row.TryGetValue("Bytes", out bytes) || !(bytes is int) && !(bytes is long)) continue;
+                        string state = (string)status;
+                        long length = Convert.ToInt64(bytes);
+                        if (length <= 0 || state != "decoded" && state != "partial" && state != "damaged_candidate") continue;
+                        string candidate = (string)name;
+                        // The producer emits one grouped row per path. Duplicate
+                        // verdicts, including case-only aliases, are not authoritative.
+                        if (photos.ContainsKey(candidate)) { photos[candidate] = null; continue; }
+                        photos.Add(candidate, new PhotoObservation { Sha256 = (string)sha, Bytes = length, Status = state });
+                    }
+                }
+            } catch (IOException) { photos.Clear(); }
+            catch (UnauthorizedAccessException) { photos.Clear(); }
+            catch (ArgumentException) { photos.Clear(); }
+            catch (InvalidOperationException) { photos.Clear(); }
+            return photos;
+        }
+
+        static string BoundPhotoStatus(Dictionary<string, PhotoObservation> photos, string path, string sha, long bytes)
+        {
+            PhotoObservation observed;
+            return photos.TryGetValue(path, out observed) && observed != null && observed.Bytes == bytes
+                && String.Equals(observed.Sha256, sha, StringComparison.OrdinalIgnoreCase) ? observed.Status : null;
+        }
         public static RecoveryFileIndex Build(string root,CancellationToken cancel,Action<string> progress)
         {
             bool unreadImage=FileEvidence.HasUnreadSource(root);
-            var result=new RecoveryFileIndex();var grouped=new Dictionary<string,RecoveredItem>(StringComparer.Ordinal);var photos=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
-            string photoIndex=System.IO.Path.Combine(root,"photo-catalog.json");
-            if(File.Exists(photoIndex)) {
-                var index=Json().Deserialize<Dictionary<string,object>>(File.ReadAllText(photoIndex,Encoding.UTF8));object values;
-                if(index.TryGetValue("items",out values))foreach(var raw in (System.Collections.IEnumerable)values) {
-                    var item=raw as Dictionary<string,object>;if(item!=null && item.ContainsKey("Path") && item.ContainsKey("Status"))photos[Convert.ToString(item["Path"])]=Convert.ToString(item["Status"]);
-                }
-            }
+            var result=new RecoveryFileIndex();var grouped=new Dictionary<string,RecoveredItem>(StringComparer.Ordinal);var photos=ReadPhotoObservations(root);
+            long bytes=0;Action<long,long> countHashed=(done,total)=>bytes=done;
             foreach(string file in RecoveryCore.RecoveredFiles(root)) {
                 cancel.ThrowIfCancellationRequested();if(result.Candidates>=100000)throw new IOException("Каталог ограничен 100 000 файлами. Исходные результаты движков сохранены.");
                 string relative=file.Substring(System.IO.Path.GetFullPath(root).TrimEnd('\\').Length+1).Replace('\\','/');SafeFile(root,relative);
-                string sha=RecoveryCore.HashFile(file,cancel,(a,b)=>{});result.Candidates++;
+                bytes=0;
+                string sha=RecoveryCore.HashFile(file,cancel,countHashed);result.Candidates++;
                 RecoveredItem old;if(grouped.TryGetValue(sha,out old)){
                     if((LogicalPath(relative).StartsWith("filesystem/",StringComparison.Ordinal)||LogicalPath(relative).StartsWith("ntfs/",StringComparison.Ordinal))&&old.Method=="PhotoRec"){
                         old.Copies.Add(old.Path);old.Path=relative;old.Name=System.IO.Path.GetFileName(file);old.Extension=System.IO.Path.GetExtension(file);old.Category=Category(old.Extension);old.Method=LogicalPath(relative).StartsWith("ntfs/",StringComparison.Ordinal)?"NTFS":"FAT/exFAT";
                     }else old.Copies.Add(relative);continue;
                 }
-                string ext=System.IO.Path.GetExtension(file),status;photos.TryGetValue(relative,out status);
+                string ext=System.IO.Path.GetExtension(file),status=BoundPhotoStatus(photos,relative,sha,bytes);
                 string method=LogicalPath(relative).StartsWith("ext4/",StringComparison.Ordinal)?"ext4":LogicalPath(relative).StartsWith("refs/",StringComparison.Ordinal)?"ReFS":(LogicalPath(relative).StartsWith("apfs-files/",StringComparison.Ordinal)||LogicalPath(relative).StartsWith("apfs/files/",StringComparison.Ordinal))?"APFS":LogicalPath(relative).StartsWith("user-signatures/",StringComparison.Ordinal)?"Своя сигнатура":LogicalPath(relative).StartsWith("filesystem/",StringComparison.Ordinal)?"FAT/exFAT":LogicalPath(relative).StartsWith("ntfs/",StringComparison.Ordinal)?"NTFS":LogicalPath(relative).StartsWith("metadata-rescue/",StringComparison.Ordinal)?"Независимые записи NTFS":LogicalPath(relative).StartsWith("fragmented-archives/",StringComparison.Ordinal)?"Сборка ZIP / Office":LogicalPath(relative).StartsWith("salvage-content/",StringComparison.Ordinal)?"Часть ZIP / Office":LogicalPath(relative).StartsWith("extra-photos/",StringComparison.Ordinal)?"JPEG/PNG внутри данных":LogicalPath(relative).StartsWith("containers/",StringComparison.Ordinal)?"Контейнер по смещению":"PhotoRec";
-                var item=new RecoveredItem { Name=System.IO.Path.GetFileName(file),Path=relative,Extension=ext,Category=Category(ext),Method=method,Bytes=new FileInfo(file).Length,Sha256=sha,Status=status=="decoded"?"Изображение открывается":status=="partial"||status=="damaged_candidate"?"Повреждённый кандидат":"Требует проверки",Note="Наличие файла не доказывает целостность или факт удаления. Сравни содержимое с ожидаемым. Все копии сохранены." };
+                var item=new RecoveredItem { Name=System.IO.Path.GetFileName(file),Path=relative,Extension=ext,Category=Category(ext),Method=method,Bytes=bytes,Sha256=sha,Status=status=="decoded"?"Изображение открывается":status=="partial"||status=="damaged_candidate"?"Повреждённый кандидат":"Требует проверки",Note="Наличие файла не доказывает целостность или факт удаления. Сравни содержимое с ожидаемым. Все копии сохранены." };
                 if(method=="Контейнер по смещению")item.Note="Найдена структура контейнера; содержимое/CRC и фрагментация полностью не подтверждены. Имя и дата неизвестны.";
                 if(LogicalPath(relative).StartsWith("text-fragments/",StringComparison.Ordinal)){item.Method="Текстовый остаток";item.Status="Фрагмент, не документ";item.Note="Только найденная строка. Границы документа, автор, дата и факт удаления неизвестны. Позиция и исходная кодировка: text-search.json.";}
                 if(relative.Contains("/orphan-")){item.Status="Потерянный каталог";item.Note+=" Каталог не связан с корнем. Исходный родитель и факт удаления файла неизвестны.";}
@@ -94,7 +143,7 @@ namespace UsbRecovery
                     item.Status="Занятость неизвестна";item.Quality="allocation_unknown_candidate";item.QualityLabel="Сохранность не подтверждена";
                     item.Note+=" Карта занятости NTFS утрачена; содержимое могло быть перезаписано.";item.IntegrityDetail=ownership.Note+" "+item.IntegrityDetail;
                 }
-                string photoState;photos.TryGetValue(item.Path,out photoState);
+                string photoState=BoundPhotoStatus(photos,item.Path,item.Sha256,item.Bytes);
                 if(photoState=="decoded"){item.Quality="decoded";item.QualityLabel="Изображение декодируется";item.IntegrityDetail="Изображение открылось декодером. Это не доказывает, что оно полное и совпадает с исходным. "+item.IntegrityDetail;}
                 if(photoState=="partial"||photoState=="damaged_candidate"){item.Quality="damaged";item.QualityLabel="Изображение повреждено";}
                 if(LogicalPath(item.Path).StartsWith("text-fragments/",StringComparison.Ordinal)){item.Quality="fragment";item.QualityLabel="Текстовый фрагмент";item.IntegrityDetail="Сохранившаяся строка, границы исходного документа неизвестны. "+item.IntegrityDetail;}

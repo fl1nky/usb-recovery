@@ -53,13 +53,22 @@ namespace UsbRecovery
             if (result.NotificationRecords > 0) text += " Сохранённых уведомлений: " + result.NotificationRecords + " (могут содержать только часть сообщения).";
             if (result.FragmentRecords > 0) text += " Текстовых фрагментов: " + result.FragmentRecords + " (автор, дата и принадлежность Telegram не подтверждены).";
             if (result.EncryptedSources > 0) text += " Найдены защищённые элементы кэша tdata: " + result.EncryptedSources + ". Текст истории из них не получен.";
+            bool skippedIosInput=false;
             if(result.Warnings!=null){
+                if(Array.IndexOf(result.Warnings,"TELEGRAM_IOS_BACKUP_SELECT_APP_FILES")>=0){
+                    text+=" Копия всего iPhone пропущена. Выбери папку с отдельно полученными файлами Telegram. Файлы других приложений в этой копии программа не открывала.";
+                    skippedIosInput=true;
+                }
+                if(Array.IndexOf(result.Warnings,"TELEGRAM_DB_NO_READABLE_SQLITE_HEADER")>=0){
+                    text+=" В db_sqlite нет читаемого заголовка SQLite. По имени файла нельзя определить, зашифрован ли он и есть ли в нём переписка.";
+                    skippedIosInput=true;
+                }
                 if(Array.IndexOf(result.Warnings,"TELEGRAM_DESKTOP_KEY_WRAP_UNSUPPORTED")>=0)text+=" Формат защиты локального кода Desktop в этой копии пока не поддерживается.";
                 if(Array.IndexOf(result.Warnings,"TELEGRAM_DESKTOP_KEY_OR_INTEGRITY_INVALID")>=0)text+=" Известный код Desktop не подошёл или защищённый файл повреждён.";
                 if(Array.IndexOf(result.Warnings,"TELEGRAM_DESKTOP_KNOWN_PASSCODE_REQUIRED")>=0)text+=" Для чтения поддерживаемых черновиков укажи известный локальный код Desktop.";
             }
             if (result.BlockedSources > 0) text += " Недоступных источников: " + result.BlockedSources + ".";
-            if (result.Messages == 0) text += " В доступных локальных файлах переписки не найдены.";
+            if (result.Messages == 0 && (result.ReadableSources > 0 || !skippedIosInput)) text += " В доступных локальных файлах переписки не найдены.";
             if (result.Status == "partial") text += " Подробнее — в отчёте источников.";
             return text;
         }

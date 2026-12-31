@@ -386,6 +386,14 @@ class Analyzer:
         return target
 
     def walk(self, root):
+        if self.explicit:
+            # Also catch selecting one opaque hash or its bucket inside a
+            # backup. Check two marker names, not the index or device content.
+            directories = (root, *root.parents) if root.is_dir() else root.parents
+            for directory in directories:
+                if (directory / 'Manifest.plist').is_file() and (directory / 'Manifest.db').is_file():
+                    self.remark('TELEGRAM_IOS_BACKUP_SELECT_APP_FILES', directory)
+                    return
         if root.is_file():
             yield root
             return
@@ -397,6 +405,15 @@ class Analyzer:
             except OSError:
                 self.counts["blocked_sources"] += 1
                 self.remark("TELEGRAM_DIRECTORY_UNAVAILABLE", current)
+                continue
+            # A device backup is not a Telegram container. The content-addressed
+            # files can belong to any app; finding a SQLite header is not a
+            # reason to ingest its pages or photos. Inspect names only, never
+            # open this index or descend. A separately selected app-only copy
+            # remains an ordinary offline input.
+            if (any(p.name.casefold() == 'manifest.db' for p in items) and
+                    any(p.name.casefold() == 'manifest.plist' for p in items)):
+                self.remark('TELEGRAM_IOS_BACKUP_SELECT_APP_FILES', current)
                 continue
             for item in items:
                 try:
@@ -816,7 +833,8 @@ class Analyzer:
                     record_kind='telegram_ios_postbox_unsent' if row['unsent'] else 'telegram_ios_postbox_message',
                     chat_id=peer, message_id=str(row['namespace']) + ':' + str(row['mid']),
                     sender_id=author, sender_name=None, timestamp=dt.datetime.fromtimestamp(row['date'], dt.timezone.utc).isoformat() if row['date'] else None,
-                    source_record='t7(key=' + row['key_hex'] + ',stable=' + str(row['stable_id']) + ',version=' + str(row['stable_version']) + ') linked:t4',
+                    source_record='t7(key=' + row['key_hex'] + ',stable=' + str(row['stable_id']) + ',version=' + str(row['stable_version']) +
+                        ') linked:t4(key=' + row['index_key_hex'] + ',value=' + row['index_value_hex'] + ')',
                     native_postbox_value_sha256=row['value_sha256'], identity_scope=identity,
                     application_confirmed=True, text_field='message', deleted=None, deletion_interpretation='unknown',
                     completeness='postbox25_linked_text_only_attributes_and_media_not_decoded',
@@ -830,8 +848,21 @@ class Analyzer:
             if str(error) == 'CANCELLED':
                 raise AutoError('CANCELLED') from None
             self.remark(str(error), original)
-        self.worker.remark('TELEGRAM_POSTBOX_RECORDS_CHECKED', original, records=accepted, **report)
-        return bool(accepted)
+        # messages() initializes "checked" only after verifying the actual
+        # Postbox schema and version. Zero public text is not an unknown schema
+        # (in particular, a valid current view can be empty after a WAL commit).
+        recognized = 'checked' in report
+        if recognized:
+            report['profile_status'] = ('readable_text' if accepted else
+                'checked_no_supported_text' if report['checked'] else 'empty_table')
+        last_prefix = self.history_snapshot and self.history_snapshot.get('tail_reason') and self.history_snapshot.get('is_latest_known_commit')
+        snapshot_kind = ('rollback_before_image' if getattr(self, 'rollback_snapshot', None) else
+            'latest_verified_wal_prefix' if last_prefix else
+            'previous_wal_commit' if self.history_snapshot else
+            'base_without_verified_wal' if self.ignore_unverified_wal else 'provided_current_view')
+        self.worker.remark('TELEGRAM_POSTBOX_RECORDS_CHECKED', original, records=accepted,
+            snapshot_kind=snapshot_kind, snapshot_id=self.worker.snapshot, **report)
+        return recognized
 
     def desktop_key_for(self, source):
         """Read only a supplied known-passcode wrap; never account auth info."""
@@ -1573,12 +1604,22 @@ class Analyzer:
         try:
             size = source.stat().st_size
             if not size:
+                if self.explicit and lower == 'db_sqlite':
+                    self.remark('TELEGRAM_DB_NO_READABLE_SQLITE_HEADER', source,
+                                bytes=0, application_confirmed=False)
                 return
             if size > MAX_SOURCE:
                 self.remark("TELEGRAM_SOURCE_LIMIT", source)
                 return
             with source.open("rb") as f:
                 head = f.read(4096)
+            if self.explicit and lower == 'db_sqlite' and not head.startswith(b'SQLite format 3\x00'):
+                # A file selected through the GUI is normally marked as a dump.
+                # An opaque Postbox-named file must not fall through to carving:
+                # its name proves neither encryption nor Telegram history.
+                self.remark('TELEGRAM_DB_NO_READABLE_SQLITE_HEADER', source,
+                            bytes=size, application_confirmed=False)
+                return
             desktop = head.startswith(b"TDF$")
             if desktop:
                 self.counts["encrypted_sources"] += 1

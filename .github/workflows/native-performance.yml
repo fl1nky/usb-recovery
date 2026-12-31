@@ -29,6 +29,11 @@ on:
       - 'src/Recovery/UI/**'
       - 'helpers/recovery_engine/jpeg_sector_runs.py'
       - 'scripts/test-rust-signature-scan.ps1'
+      - 'helpers/recovery_engine/fragmented_photos.py'
+      - 'tests/JpegGapWave6DevTests.py'
+      - 'tests/PhotoDecodeEvidenceTests.cs'
+      - 'tests/ResultsPaginationTests.cs'
+      - 'tests/ResultsPaginationTests.ps1'
       - 'tests/ExtraPhotoCandidateTests.cs'
       - 'tests/AdaptiveRecoveryUiTests.cs'
       - 'tests/ResultsPreviewLayoutTests.cs'
@@ -105,6 +110,7 @@ jobs:
           ./tests/run_test.ps1 PhotoRecOutputIsolationTests
           ./tests/run_test.ps1 PhotoRecCompletionBindingTests
           ./tests/run_test.ps1 EmbeddedPhotoEvidenceTests
+          ./tests/run_test.ps1 PhotoDecodeEvidenceTests
           ./tests/run_test.ps1 ExtraPhotoPngAllocationTests -TestArguments @((Join-Path (Get-Location) ('.build/png-' + [guid]::NewGuid().ToString('N'))))
           python tests/JpegShiftedRestartTests.py -v
           if ($LASTEXITCODE -ne 0) { throw 'Shifted JPEG regression failed' }
@@ -127,6 +133,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Lazy JPEG marker regression failed' }
           python tests/JpegProgressiveRefinementBatchTests.py
           if ($LASTEXITCODE -ne 0) { throw 'Progressive JPEG refinement parity failed' }
+          python -B tests/JpegGapWave6DevTests.py -v
+          if ($LASTEXITCODE -ne 0) { throw 'JPEG bounded gap regression failed' }
           ./tests/run_test.ps1 ExtraPhotoCandidateTests
   rust-production-parity:
     runs-on: windows-2025
@@ -174,3 +182,4 @@ jobs:
           ./tests/run_test.ps1 UxQualityTests -TestArguments @((Join-Path (Get-Location) '.build/performance-ui/legacy'))
           ./tests/run_test.ps1 ResultsPreviewLayoutTests
           ./tests/ResultsSelectionCountTests.ps1 -VerifyForm
+          ./tests/ResultsPaginationTests.ps1

@@ -16,6 +16,10 @@ public static class TelegramPortableTests
         string testRoot = Path.Combine(Path.GetTempPath(), "TelegramPortable-synthetic-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(testRoot);
         try {
+            string allDevice = TelegramAnalysisService.Summary(new HelperResult { Status="partial", Warnings=new[]{"TELEGRAM_IOS_BACKUP_SELECT_APP_FILES"} });
+            Check(allDevice.Contains("Копия всего iPhone пропущена") && !allDevice.Contains("переписки не найдены"), "device-wide backup skipped, not searched");
+            string opaque = TelegramAnalysisService.Summary(new HelperResult { Status="partial", Warnings=new[]{"TELEGRAM_DB_NO_READABLE_SQLITE_HEADER"} });
+            Check(opaque.Contains("нет читаемого заголовка SQLite") && !opaque.Contains("переписки не найдены"), "opaque file is not proof of encryption or missing history");
             string source = Path.Combine(testRoot, "input"), output = Path.Combine(testRoot, "archive");
             string hidden = Path.Combine(source, ".hidden", "nested"); Directory.CreateDirectory(hidden);
             File.SetAttributes(Path.Combine(source, ".hidden"), FileAttributes.Directory | FileAttributes.Hidden);

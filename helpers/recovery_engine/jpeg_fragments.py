@@ -41,6 +41,16 @@ MARKERS = re.compile(rb"\xff[\xd0-\xd7\xd9]")
 ALL_MARKERS = re.compile(rb"\xff+[\xc0-\xfe]")
 MAX_PROGRESSIVE_SCANS = 64
 MAX_PROGRESSIVE_MEMORY = 64 * 1024 * 1024
+MAX_UNIFORM_FILE = 64 * 1024
+MAX_UNIFORM_GAP = 32 * 1024
+MAX_UNIFORM_TRIALS = 64
+MAX_UNIFORM_VERIFY = 2 * 1024 * 1024
+MAX_UNIFORM_BLOCKS = 32768
+UNIFORM_NOTE = ("One forward, whole-sector-length span of constant bytes was omitted. "
+                "The joins need not be sector-aligned. Baseline Huffman MCU counts, any restart "
+                "sequence, one-bit padding, EOI and decoding agree. Original bytes, physical "
+                "placement, ownership and deletion are not authenticated; equal neighbouring "
+                "bytes can leave the exact boundary unknown.")
 
 
 class InvalidJpeg(Exception):
@@ -76,6 +86,10 @@ def huffman(counts, values):
 
 def header(assembler, start, allow_progressive=False):
     raw = assembler.read(start, min(MAX_HEADER, assembler.size - start))
+    return _header_bytes(raw, start, allow_progressive)
+
+
+def _header_bytes(raw, start, allow_progressive=False):
     if not raw.startswith(b"\xff\xd8"):
         raise InvalidJpeg("jpeg_soi")
     p, frame, tables, quant, interval = 2, None, {}, set(), 0
@@ -342,6 +356,135 @@ def _complete_entropy(raw, blocks, mcus, plan):
         # Used only in callers that catch InvalidJpeg as a rejected hypothesis.
         # Detailed Python errors remain unchanged for direct/partial checks.
         raise InvalidJpeg("jpeg_entropy_native_invalid")
+
+
+def _uniform_runs(raw):
+    """Every >=512-byte solid run contains an entire 256-byte grid cell."""
+    end = 0
+    for pos in range(0, len(raw)-255, 256):
+        if pos < end:
+            continue
+        probe = raw[pos:pos+256]
+        fill = probe[0]
+        if probe.count(fill) != 256:
+            continue
+        begin, end = pos, pos+256
+        while begin and raw[begin-1] == fill:
+            begin -= 1
+        while end < len(raw) and raw[end] == fill:
+            end += 1
+        if begin >= 2 and end < len(raw) and 512 <= end-begin < MAX_UNIFORM_GAP+512:
+            yield begin, end-begin
+
+
+def _small_baseline_valid(assembler, raw, budget):
+    """Validate all entropy before asking Pillow; reads no additional source bytes."""
+    assembler.read(0, 0)  # shared time/cancellation boundary
+    try:
+        frame = _header_bytes(raw, 0)
+    except InvalidJpeg:
+        return False
+    blocks, mcus, interval = frame["blocks"], frame["mcus"], frame["interval"]
+    budget[0] -= mcus * len(blocks)
+    if budget[0] < 0:
+        raise InvalidJpeg("jpeg_uniform_gap_work_incomplete")
+    plan = _native_entropy_plan(blocks)
+    first = scan = frame["scan"]
+    done = stage = 0
+    while scan < len(raw):
+        mark = raw.find(b"\xff", scan)
+        if mark < 0 or mark+1 >= len(raw):
+            return False
+        end = mark+1
+        if raw[end] == 0:  # FF00: entropy data, not a marker
+            scan = end+1
+            continue
+        while end < len(raw) and raw[end] == 255:
+            end += 1
+        if end == len(raw):
+            return False
+        count = min(interval or mcus, mcus-done)
+        final = done+count == mcus
+        expected = 0xd9 if final else 0xd0+(stage % 8)
+        if raw[end] != expected or (final and end+1 != len(raw)):
+            return False
+        try:
+            _complete_entropy(raw[first:mark], blocks, count, plan)
+        except InvalidJpeg:
+            return False
+        if final:
+            return assembler.decode(raw, "JPEG")
+        scan = first = end+1
+        done += count
+        stage += 1
+    return False
+
+
+def uniform_gap_recipe(assembler, start, window):
+    """Bounded single local insertion; not a general JPEG repair algorithm.
+
+    Small SOF0, one scan, first physical EOI, no intervening SOI, one
+    homogeneous run, a 512-byte-multiple insertion. An equal-valued original
+    neighbour is *not* stripped just for being equal: test every sector count
+    in the observed run, and keep actual source spans. No new bytes.
+    """
+    stop = window.find(b"\xff\xd9", 2)
+    if (stop < 512 or stop+2 > MAX_UNIFORM_FILE+MAX_UNIFORM_GAP or
+            window.find(b"\xff\xd8\xff", 2, stop) >= 0):
+        return None
+    raw = window[:stop+2]
+    seeks = []
+    checked_bytes = 0
+    limit = min(assembler.max_states, MAX_UNIFORM_TRIALS)
+    for begin, span in _uniform_runs(raw):
+        for remove in range(512, min(span, MAX_UNIFORM_GAP)+1, 512):
+            size = len(raw)-remove
+            if size > MAX_UNIFORM_FILE:
+                continue
+            checked_bytes += size
+            if len(seeks) >= limit or checked_bytes > MAX_UNIFORM_VERIFY:
+                raise InvalidJpeg("jpeg_uniform_gap_work_incomplete")
+            seeks.append((begin, remove, span))
+    if not seeks:
+        return None
+    budget = [MAX_UNIFORM_BLOCKS]
+    if _small_baseline_valid(assembler, raw, budget):
+        return None  # A legal APP/COM or marker fill is not damage.
+    answer, digest = None, None
+    nonunique_boundary = False
+    for begin, remove, span in seeks:
+        payload = raw[:begin] + raw[begin+remove:]
+        if not _small_baseline_valid(assembler, payload, budget):
+            continue
+        candidate_digest = hashlib.sha256(payload).digest()
+        if answer is not None and candidate_digest != digest:
+            raise InvalidJpeg("jpeg_uniform_gap_ambiguous")
+        if answer is None:
+            digest = candidate_digest
+            answer = [(start, raw[:begin]), (start+begin+remove, raw[begin+remove:])]
+        else:
+            nonunique_boundary = True
+        nonunique_boundary |= span > remove
+    if answer is not None and nonunique_boundary:
+        assembler.skipped["jpeg_uniform_gap_boundary_nonunique"] += 1
+    return answer
+
+
+def _unopposed_local(local, primary):
+    if local is None:
+        return False
+    # If two distinct decoder-valid byte strings are known, do not choose the
+    # one favoured by either the sector grid or the constant-byte hypothesis.
+    if primary:
+        logical = sum(len(raw) for _,raw in local)
+        payload = b"".join(raw for _,raw in local)  # <= MAX_UNIFORM_FILE
+        if any(sum(len(raw) for _,raw in row) != logical or
+               b"".join(raw for _,raw in row) != payload for row in primary):
+            raise InvalidJpeg("jpeg_uniform_gap_cross_model_ambiguous")
+        # Equivalent bytes may still have genuinely different source extents;
+        # let the publishing layer retain the additional replayable map.
+        return not any(row == local for row in primary)
+    return True
 
 
 def prefix_checkpoint(raw, blocks, mcus, checkpoint=None):
@@ -1595,10 +1738,22 @@ def recover_jpegs(assembler):
         return
     markers, baseline_markers = None, None
     for start in assembler.jpeg_starts:
+        # Reuse the same bounded header read for the small-gap hypothesis.
+        # In particular, random/malformed SOIs must not cause another full
+        # image pass or an extra MAX_HEADER read for each candidate.
+        window = assembler.read(start, min(MAX_HEADER, assembler.size-start))
+        local = None
         try:
-            frame = header(assembler, start, allow_progressive=True)
+            frame = _header_bytes(window, start, allow_progressive=True)
         except InvalidJpeg as error:
-            assembler.skipped[str(error)] += 1
+            try:
+                local = uniform_gap_recipe(assembler, start, window)
+            except InvalidJpeg as why:
+                assembler.skipped[str(why)] += 1
+            if local:
+                yield local, "jpeg_gap_structural_candidate", UNIFORM_NOTE
+            else:
+                assembler.skipped[str(error)] += 1
             continue
         if markers is None:
             # The index is shared by all viable frames. Malformed SOIs do not
@@ -1627,9 +1782,12 @@ def recover_jpegs(assembler):
             if not frame["interval"]:
                 if has_contiguous_baseline(assembler, frame, baseline_markers):
                     continue
+                local = uniform_gap_recipe(assembler, start, window)
                 recipes = baseline_stream_paths(assembler, frame, baseline_markers)
                 if not recipes:
                     recipes = baseline_gap_paths(assembler, frame, baseline_markers)
+                if _unopposed_local(local, recipes):
+                    yield local, "jpeg_gap_structural_candidate", UNIFORM_NOTE
                 for recipe in recipes:
                     yield (recipe, "jpeg_gap_structural_candidate",
                            "Exact baseline Huffman MCU count, one-bit padding, EOI and JPEG decoding agree for a unique minimum-gap byte result within a bounded search. The paged one-gap search supports files up to 64 MiB with no 8 KiB first-run restriction; the additional two-gap hypothesis remains bounded to 128 KiB with first/middle runs up to 8 KiB. Source jumps and cuts are 512-byte aligned. Reported extents are one replayable mapping; jpeg_gap_source_mapping_ambiguous means original physical placement is unknown. Structural candidate only: original ownership, payload integrity and deletion are not authenticated.")
@@ -1641,14 +1799,23 @@ def recover_jpegs(assembler):
                         yield (recipe,'jpeg_gap_structural_candidate',
                                'Byte-identical source alias from the complete bounded one-gap search; physical placement and original ownership are unknown and not authenticated.')
                 continue
-            prior_ambiguity = assembler.skipped["jpeg_restart_ambiguous"]
+            relevant = ("jpeg_restart_ambiguous", "jpeg_sparse_ambiguous", "jpeg_sparse_search_incomplete",
+                        "jpeg_sparse_source_incomplete")
+            prior_flags = tuple(assembler.skipped[key] for key in relevant)
             recipes = restart_paths(assembler, frame, baseline_markers)
             # Even without a complete first RST interval, sector runs may
             # preserve every entropy byte across several physical gaps.
             # Do not let the narrower fallback select a result after the
             # broader search actually proved conflicting content.
-            if not recipes and assembler.skipped["jpeg_restart_ambiguous"] == prior_ambiguity:
-                yield from sparse_fallback(assembler, frame)
+            sparse = []
+            if not recipes and assembler.skipped["jpeg_restart_ambiguous"] == prior_flags[0]:
+                sparse = list(sparse_fallback(assembler, frame))
+            if (not any(len(row) == 1 for row in recipes) and
+                    prior_flags == tuple(assembler.skipped[key] for key in relevant)):
+                local = uniform_gap_recipe(assembler, start, window)
+                if _unopposed_local(local, recipes + [row[0] for row in sparse]):
+                    yield local, "jpeg_gap_structural_candidate", UNIFORM_NOTE
+            yield from sparse
             for recipe in recipes:
                 if len(recipe) < 2:
                     continue
@@ -1656,6 +1823,9 @@ def recover_jpegs(assembler):
                        "Baseline Huffman MCU counts, RST sequence, padding and JPEG decoding agree for a single byte result among the minimum-jump paths searched. The reported extents are one source mapping; physical ownership, original integrity and deletion are not authenticated. New islands start at known restart boundaries or on a 512-byte grid relative to the image or JPEG header.")
         except InvalidJpeg as error:
             assembler.skipped[str(error)] += 1
+            if str(error) == "jpeg_gap_ambiguous" and local is not None:
+                assembler.skipped["jpeg_uniform_gap_cross_model_ambiguous"] += 1
+                continue  # no selected output for competing hypotheses
             if str(error) == "jpeg_stream_entropy_search_incomplete":
                 yield from sparse_fallback(assembler, frame)
             if str(error) == "jpeg_gap_ambiguous":

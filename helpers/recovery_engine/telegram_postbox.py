@@ -126,6 +126,7 @@ def decode(key, value, index):
     return {'peer': peer, 'namespace': namespace, 'mid': mid, 'date': timestamp,
             'author': author, 'text': text, 'unsent': bool(flags & (1 | 2 | 32)),
             'stable_id': stable_id, 'stable_version': stable_version, 'key_hex': key.hex(),
+            'index_key_hex': (key[:12] + key[16:]).hex(), 'index_value_hex': index.hex(),
             'value_sha256': hashlib.sha256(value).hexdigest(),
             'opaque_attributes': attributes, 'opaque_media': embedded + references}
 
@@ -134,8 +135,13 @@ def messages(connection, limit, cancel=None, report=None):
     verify_schema(connection)
     report = report if report is not None else {}
     report.update(checked=0, rejected=0, limited=False)
-    query = ('SELECT key,CASE WHEN typeof(value)=\'blob\' AND length(value)<=? THEN value ELSE NULL END '
-             'FROM t7 ORDER BY key LIMIT ?')
+    # SQLite's BLOB length() reads the stored byte count, not the payload.
+    # Do not materialize an arbitrarily large key in Python, or return its
+    # (otherwise valid-sized) body when the row cannot link to the index.
+    valid_key = "typeof(key)='blob' AND length(key)=20"
+    query = (f"SELECT CASE WHEN {valid_key} THEN key END,"
+             f"CASE WHEN {valid_key} AND typeof(value)='blob' AND length(value) BETWEEN 1 AND ? THEN value END "
+             "FROM t7 ORDER BY t7.key LIMIT ?")
     for key, value in connection.execute(query, (MAX_RECORD, limit + 1)):
         if cancel and cancel():
             raise PostboxError('CANCELLED')
@@ -144,8 +150,10 @@ def messages(connection, limit, cancel=None, report=None):
             break
         report['checked'] += 1
         try:
-            index_key = key[:12] + key[16:] if isinstance(key, bytes) and len(key) == 20 else b''
-            found = connection.execute('SELECT value FROM t4 WHERE key=? AND length(value)=5', (index_key,)).fetchone()
+            if key is None:
+                raise PostboxError('TELEGRAM_POSTBOX_KEY_INVALID')
+            index_key = key[:12] + key[16:]
+            found = connection.execute("SELECT value FROM t4 WHERE key=? AND typeof(value)='blob' AND length(value)=5", (index_key,)).fetchone()
             yield decode(key, value, found[0] if found else None)
         except PostboxError as error:
             report['rejected'] += 1
