@@ -133,7 +133,7 @@ internal static class ResultOrderSnapshotTests
         Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
         using(var form=new RecoveryFilesForm(fixture)){
             Check(!form.Visible&&!Field<bool>(form,"previewReady"),"no actual file preview");
-            var snapshot=Field(form,"orderSnapshot");
+            var snapshot=Field(Field(form,"queryProvider"),"order");
             var initialOrder=Field(snapshot,"ordered");
             var loaded=Field<RecoveryFileIndex>(form,"index").Items;
             var grid=Field<DataGridView>(form,"grid");
@@ -142,7 +142,13 @@ internal static class ResultOrderSnapshotTests
             var method=Field<ComboBox>(form,"method");
             var selected=Field<HashSet<string>>(form,"selected");
             var count=Field<Label>(form,"count");
-            Func<List<RecoveredItem>> view=()=>Field<List<RecoveredItem>>(form,"filtered");
+            Func<List<RecoveredItem>> view=()=>{
+                object activeView=Field(form,"filtered");var type=activeView.GetType();
+                int total=(int)type.GetProperty("Count").GetValue(activeView,null);
+                var result=new List<RecoveredItem>();
+                for(int at=0;at<total;at+=100)result.AddRange((IReadOnlyList<RecoveredItem>)type.GetMethod("ReadPage").Invoke(activeView,new object[]{at,100,CancellationToken.None}));
+                return result;
+            };
             Equal(Old(loaded,1,true,x=>true),view(),"initial order");
             grid.Rows[0].Cells[0].Value=true;Check(selected.Count==1,"mark");
             query.Text="ROW-0001";

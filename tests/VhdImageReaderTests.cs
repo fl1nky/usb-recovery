@@ -97,6 +97,15 @@ public static class VhdImageReaderTests
             byte[] vhdData = CreateSyntheticFixedVhd(payload);
             File.WriteAllBytes(vhdPath, vhdData);
 
+            Check(ReadOnlyImageFactory.Detect(vhdPath)==ReadOnlyImageKind.Vhd &&
+                ReadOnlyImageFactory.ProbeDisplayLength(vhdPath)==diskBytes,"Factory recognizes VHD and logical size");
+            using(var routed=ReadOnlyImageFactory.OpenRead(vhdPath))
+            {
+                Check(routed is VhdImageReader && !routed.CanWrite && routed.CanSeek,"Factory routes read-only VHD");
+                routed.Position=321;
+                Check(routed.ReadByte()==payload[321],"Factory VHD reads guest payload, not footer");
+            }
+
             using (VhdImageReader reader = VhdImageReader.Open(vhdPath))
             {
                 Check(reader.CanRead, "Fixed VHD CanRead is true");

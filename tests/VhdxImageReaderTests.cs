@@ -44,6 +44,14 @@ public static class VhdxImageReaderTests
             string tempFile = Path.Combine(tempDir, "test.vhdx");
             File.WriteAllBytes(tempFile, vhdx);
             Check(VhdxImageReader.IsVhdxFile(tempFile), "IsVhdxFile returns true for synthetic VHDX");
+
+            Check(ReadOnlyImageFactory.Detect(tempFile)==ReadOnlyImageKind.Vhdx &&
+                ReadOnlyImageFactory.ProbeDisplayLength(tempFile)==1048576,"Factory recognizes VHDX and logical size");
+            using(var routed=ReadOnlyImageFactory.OpenRead(tempFile))
+            {
+                Check(routed is VhdxImageReader && !routed.CanWrite && routed.CanSeek,"Factory routes read-only VHDX");
+                Check(routed.ReadByte()==0,"Factory VHDX reads guest data instead of header");
+            }
             Check(!VhdxImageReader.IsVhdxFile(Path.Combine(tempDir, "nonexistent.vhdx")), "IsVhdxFile returns false for missing file");
         }
         finally

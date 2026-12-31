@@ -4,6 +4,8 @@
 
 ## Новые возможности
 
+- Модульная архитектура: типизированный провайдер запросов каталога отделён от WinForms; единая фабрика чтения логических образов вместо дублирования в Web UI. Формат каталога, лимит 100 000 и поддержка форматов без изменений.
+
 - Ранний просмотр готовых находок до финального каталога: до 4 образцов на этап, 32 за поиск; проверка SHA-256 при открытии.
 - Восстановление Adam7 PNG на 12 независимых раскладках внешних оригиналов: **0/12 → 12/12** точных файлов, без лишних экспортов.
 - HFS+: разнесённые экстенты каталогов и чтение известных файлов; на паре синтетических образов **1/2 → 2/2** с точными именами/байтами. Полный экспорт HFS+ не подключён.
@@ -50,6 +52,6 @@
 
 ## Проверки и ограничения
 
-Автоматические проверки и тестовые отчёты: [нативное ядро](docs/development/native-performance-evaluation.md), [JPEG](docs/development/rust-jpeg-entropy.md), [восстановление и память](docs/development/wave4-recovery-validation.md), [независимая проверка](docs/development/wave5-recovery-validation.md). [Перелистывание каталога](docs/development/wave6-optimization.md) · [Фильтрация крупного каталога](docs/development/wave7-catalog-filtering.md) · [Ранний просмотр](docs/development/wave8-early-preview.md) · [Adam7](docs/development/wave8-adam7-ru.md) · [HFS+](docs/development/wave8-hfs-extents.md) · [Проверка pending](docs/development/wave8-pending-replay.md) · [Повторное чтение образов](docs/development/wave7-resilient-capture.md) · [Экспорт структуры папок](docs/development/wave7-folder-namespace.md) · [Глубокое сравнение конкурентов](docs/development/competitive-deep-research-ru.md) · [Независимый JPEG-тест](docs/development/wave6-jpeg-holdout.md) · [Локальные данные iPhone](docs/development/telegram-ios-backup-inventory.md) · [План развития](docs/development/competitive-recovery-roadmap.md).
+Автоматические проверки и тестовые отчёты: [нативное ядро](docs/development/native-performance-evaluation.md), [JPEG](docs/development/rust-jpeg-entropy.md), [восстановление и память](docs/development/wave4-recovery-validation.md), [независимая проверка](docs/development/wave5-recovery-validation.md). [Перелистывание каталога](docs/development/wave6-optimization.md) · [Фильтрация крупного каталога](docs/development/wave7-catalog-filtering.md) · [Модуль каталога](docs/development/wave9-catalog-query-module.md) · [Фабрика образов](docs/development/wave9-image-factory.md) · [Ранний просмотр](docs/development/wave8-early-preview.md) · [Adam7](docs/development/wave8-adam7-ru.md) · [HFS+](docs/development/wave8-hfs-extents.md) · [Проверка pending](docs/development/wave8-pending-replay.md) · [Повторное чтение образов](docs/development/wave7-resilient-capture.md) · [Экспорт структуры папок](docs/development/wave7-folder-namespace.md) · [Глубокое сравнение конкурентов](docs/development/competitive-deep-research-ru.md) · [Независимый JPEG-тест](docs/development/wave6-jpeg-holdout.md) · [Локальные данные iPhone](docs/development/telegram-ios-backup-inventory.md) · [План развития](docs/development/competitive-recovery-roadmap.md).
 
 Полное сравнение с конкурентами на одинаковых независимых образах, проверка реальных устройств и продолжение PhotoRec с точного внутреннего курсора ещё впереди.

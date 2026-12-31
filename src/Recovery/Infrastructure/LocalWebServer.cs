@@ -110,96 +110,7 @@ namespace UsbRecovery
             this.Port = port;
 
             if (!string.IsNullOrEmpty(imagePath) && File.Exists(imagePath))
-            {
-                if (E01ImageReader.IsE01File(imagePath))
-                {
-                    try
-                    {
-                        using (var e01 = E01ImageReader.Open(imagePath))
-                        {
-                            this.imageSize = e01.Length;
-                        }
-                    }
-                    catch
-                    {
-                        this.imageSize = new FileInfo(imagePath).Length;
-                    }
-                }
-                else if (VhdImageReader.IsVhdFile(imagePath))
-                {
-                    try
-                    {
-                        using (var vhd = VhdImageReader.Open(imagePath))
-                        {
-                            this.imageSize = vhd.Length;
-                        }
-                    }
-                    catch
-                    {
-                        this.imageSize = new FileInfo(imagePath).Length;
-                    }
-                }
-                else if (VhdxImageReader.IsVhdxFile(imagePath))
-                {
-                    try
-                    {
-                        using (var vhdx = VhdxImageReader.Open(imagePath))
-                        {
-                            this.imageSize = vhdx.Length;
-                        }
-                    }
-                    catch
-                    {
-                        this.imageSize = new FileInfo(imagePath).Length;
-                    }
-                }
-                else if (VmdkImageReader.IsVmdkFile(imagePath))
-                {
-                    try
-                    {
-                        using (var vmdk = VmdkImageReader.Open(imagePath))
-                        {
-                            this.imageSize = vmdk.Length;
-                        }
-                    }
-                    catch
-                    {
-                        this.imageSize = new FileInfo(imagePath).Length;
-                    }
-                }
-                else if (Aff4ImageReader.IsAff4File(imagePath))
-                {
-                    try
-                    {
-                        using (var aff4 = Aff4ImageReader.Open(imagePath))
-                        {
-                            this.imageSize = aff4.Length;
-                        }
-                    }
-                    catch
-                    {
-                        this.imageSize = new FileInfo(imagePath).Length;
-                    }
-                }
-                else if (Qcow2ImageReader.IsQcow2File(imagePath))
-                {
-                    try
-                    {
-                        using (var qcow = Qcow2ImageReader.Open(imagePath))
-                        {
-                            this.imageSize = qcow.Length;
-                        }
-                    }
-                    catch
-                    {
-                        this.imageSize = new FileInfo(imagePath).Length;
-                    }
-                }
-                else
-                {
-                    this.imageSize = new FileInfo(imagePath).Length;
-                }
-            }
+                this.imageSize = ReadOnlyImageFactory.ProbeDisplayLength(imagePath);
 
             listener = new HttpListener();
             string prefix = string.Format(CultureInfo.InvariantCulture, "http://127.0.0.1:{0}/", port);
@@ -233,31 +144,7 @@ namespace UsbRecovery
 
         private Stream OpenImageStream()
         {
-            if (E01ImageReader.IsE01File(imagePath))
-            {
-                return E01ImageReader.Open(imagePath);
-            }
-            if (VhdImageReader.IsVhdFile(imagePath))
-            {
-                return VhdImageReader.Open(imagePath);
-            }
-            if (VhdxImageReader.IsVhdxFile(imagePath))
-            {
-                return VhdxImageReader.Open(imagePath);
-            }
-            if (VmdkImageReader.IsVmdkFile(imagePath))
-            {
-                return VmdkImageReader.Open(imagePath);
-            }
-            if (Aff4ImageReader.IsAff4File(imagePath))
-            {
-                return Aff4ImageReader.Open(imagePath);
-            }
-            if (Qcow2ImageReader.IsQcow2File(imagePath))
-            {
-                return Qcow2ImageReader.Open(imagePath);
-            }
-            return new FileStream(imagePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            return ReadOnlyImageFactory.OpenRead(imagePath);
         }
 
         public void Stop()

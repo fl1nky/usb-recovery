@@ -117,6 +117,17 @@ public static class Aff4ImageReaderTests
             Assert(Aff4ImageReader.IsAff4File(tempFile), "IsAff4File detects valid file on disk");
             passed++;
 
+            Assert(ReadOnlyImageFactory.Detect(tempFile)==ReadOnlyImageKind.Aff4 &&
+                ReadOnlyImageFactory.ProbeDisplayLength(tempFile)==65536,"Factory recognizes AFF4 and logical size");
+            passed++;
+            using(var routed=ReadOnlyImageFactory.OpenRead(tempFile))
+            {
+                Assert(routed is Aff4ImageReader && !routed.CanWrite && routed.CanSeek,"Factory routes read-only AFF4");
+                passed++;
+                Assert(routed.ReadByte()==(byte)'A',"Factory AFF4 reads logical payload instead of ZIP header");
+                passed++;
+            }
+
             using (Aff4ImageReader fileReader = Aff4ImageReader.Open(tempFile))
             {
                 Assert(fileReader.Length == 65536, "Opened fileReader length matches");

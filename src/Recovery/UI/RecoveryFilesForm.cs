@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -76,20 +76,8 @@ namespace UsbRecovery
         bool? previewExpanded;
         bool fittingPreview;
         int preferredPreviewWidth=310;
-        static IEnumerable<OriginalLocation> Locations(RecoveredItem item)
-        {
-            if(item.OriginalLocations!=null&&item.OriginalLocations.Any(x=>x!=null&&!String.IsNullOrEmpty(x.Path)))return item.OriginalLocations.Where(x=>x!=null&&!String.IsNullOrEmpty(x.Path));
-            return String.IsNullOrEmpty(item.OriginalPath)?Enumerable.Empty<OriginalLocation>():new[]{new OriginalLocation{Path=item.OriginalPath,Status=item.OriginalPathStatus,VolumeOffset=item.SourceVolumeOffset}};
-        }
-        static string FolderKey(OriginalLocation location)
-        {
-            string path=location.FileSystem=="APFS"&&location.Components!=null?String.Join("/",location.Components.Select(x=>x.Replace("%","%25").Replace("\\","%5C"))):location.Path.Replace('\\','/');int end=path.LastIndexOf('/');string directory=end<=0?"":path.Substring(0,end).TrimEnd('/');
-            return (location.FileSystem=="APFS"?"APFS:"+location.VolumeId+":"+location.SnapshotId+":"+location.CheckpointId:location.Status=="verified_parent_chain"?"NTFS":"FAT-exFAT")+":"+(location.VolumeOffset.HasValue?location.VolumeOffset.Value.ToString():"unknown")+directory;
-        }
-        bool FolderMatches(RecoveredItem item)
-        {
-            if(folderFilter=="")return true;var keys=Locations(item).Select(FolderKey).ToArray();if(folderFilter=="unknown")return keys.Length==0;return keys.Any(x=>x==folderFilter||x.StartsWith(folderFilter+"/",StringComparison.OrdinalIgnoreCase));
-        }
+        static IEnumerable<OriginalLocation> Locations(RecoveredItem item){return CatalogQueryRules.Locations(item);}
+        static string FolderKey(OriginalLocation location){return CatalogQueryRules.FolderKey(location);}
         public void ShowFolderBrowser(bool value)
         {
             // In a narrow single-pane preview, opening folders explicitly
@@ -113,12 +101,12 @@ namespace UsbRecovery
         }
         readonly string root;readonly RecoveryFileIndex index;readonly HashSet<string> selected=new HashSet<string>(StringComparer.Ordinal);
         readonly TextBox query=new TextBox(),details=new TextBox(),previewText=new TextBox();readonly ComboBox category=new ComboBox(),method=new ComboBox(),quality=new ComboBox();readonly DataGridView grid=new DataGridView();readonly Label count=new Label(),feedback=new Label(),previewMessage=new Label(),pageStatus=new Label();readonly Button previous=new Button(),next=new Button(),export=new Button(),stop=new Button(),clear=new Button();readonly CheckBox all=new CheckBox(),onlySelected=new CheckBox(),preserveFolders=new CheckBox(),hexMode=new CheckBox();readonly PictureBox previewImage=new PictureBox();readonly SplitContainer content=new SplitContainer();
-        ResultSelectionSnapshot selectionSnapshot;readonly ResultOrderSnapshot orderSnapshot;
-        List<RecoveredItem> filtered;int page,sortColumn=1,previewGeneration;bool binding,busy,ascending=true,previewReady;CancellationTokenSource cancellation,previewCancellation;
-        static string Quality(RecoveredItem item){return ResultOrderSnapshot.Quality(item);}
+        ResultSelectionSnapshot selectionSnapshot;readonly ICatalogQueryProvider queryProvider;
+        ICatalogQuerySnapshot filtered;int page,sortColumn=1,previewGeneration;bool binding,busy,ascending=true,previewReady;CancellationTokenSource cancellation,previewCancellation;
+        static string Quality(RecoveredItem item){return CatalogQueryRules.Quality(item);}
         public RecoveryFilesForm(string directory)
         {
-            root=Path.GetFullPath(directory);index=RecoveryCatalog.Load(root);orderSnapshot=new ResultOrderSnapshot(index.Items);Text="Найденные файлы";ClientSize=new Size(1200,820);MinimumSize=new Size(900,650);Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterParent;
+            root=Path.GetFullPath(directory);index=RecoveryCatalog.Load(root);queryProvider=new InMemoryCatalogQueryProvider(index.Items);Text="Найденные файлы";ClientSize=new Size(1200,820);MinimumSize=new Size(900,650);Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterParent;
             var layout=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(22),ColumnCount=1,RowCount=8};layout.RowStyles.Add(new RowStyle(SizeType.Absolute,64));layout.RowStyles.Add(overviewRow);layout.RowStyles.Add(new RowStyle(SizeType.Absolute,64));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,36));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,76));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,70));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,26));Controls.Add(layout);layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             var heading=new Panel{Dock=DockStyle.Fill};var headingTitle=new Panel{Dock=DockStyle.Fill};var headingActions=new FlowLayoutPanel{Dock=DockStyle.Right,Width=284,WrapContents=false,Margin=Padding.Empty};heading.Controls.Add(headingTitle);heading.Controls.Add(headingActions);headingTitle.Controls.Add(new Label{Text="Найденные файлы",Font=new Font("Segoe UI",22,FontStyle.Bold),Dock=DockStyle.Top,Height=34});headingTitle.Controls.Add(new Label{Text=index.Items.Count+" уникальных · "+index.Candidates+" кандидатов всех методов · повторы сохранены",Tag="muted",AutoEllipsis=true,Dock=DockStyle.Bottom,Height=24});layout.Controls.Add(heading,0,0);overview.Dock=DockStyle.Fill;overview.SetIndex(index);overview.CategoryPicked+=delegate(object sender,RecoveryCategoryEventArgs e){if(!busy&&category.Items.Contains(e.Category))category.SelectedItem=e.Category;};layout.Controls.Add(overview,0,1);
             var filters=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=2,Margin=Padding.Empty};filters.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));for(int i=0;i<3;i++)filters.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,190));filters.RowStyles.Add(new RowStyle(SizeType.Absolute,23));filters.RowStyles.Add(new RowStyle(SizeType.Absolute,34));
@@ -133,10 +121,10 @@ namespace UsbRecovery
             details.Dock=DockStyle.Fill;details.ReadOnly=true;details.Multiline=true;details.ScrollBars=ScrollBars.Vertical;details.Font=new Font("Consolas",8.5F);details.Name="file-provenance";layout.Controls.Add(details,0,5);
             var footer=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=5,RowCount=2,Margin=Padding.Empty};footer.RowStyles.Add(new RowStyle(SizeType.Absolute,38));footer.RowStyles.Add(new RowStyle(SizeType.Absolute,30));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,70));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));footer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,125));previous.Text="← Назад";next.Text="Далее →";export.Text="Копировать отмеченные";export.Tag="primary";stop.Text="Остановить";stop.Enabled=false;int col=0;foreach(var button in new[]{previous,next,export,stop}){button.Dock=DockStyle.Fill;button.MinimumSize=new Size(0,32);if(col==2){pageStatus.Dock=DockStyle.Fill;pageStatus.TextAlign=ContentAlignment.MiddleCenter;pageStatus.Tag="muted";footer.Controls.Add(pageStatus,col++,0);}footer.Controls.Add(button,col++,0);}preserveFolders.Text="Сохранить папки";preserveFolders.Name="preserve-original-folders";preserveFolders.AutoSize=true;preserveFolders.Margin=new Padding(0,4,0,0);footer.Controls.Add(preserveFolders,0,1);footer.SetColumnSpan(preserveFolders,3);previewToggle.Name="toggle-results-preview";previewToggle.Text="Предпросмотр (F6)";previewToggle.AutoSize=true;previewToggle.AutoSizeMode=AutoSizeMode.GrowAndShrink;previewToggle.Dock=DockStyle.Right;previewToggle.Margin=Padding.Empty;previewToggle.Click+=delegate{ShowPreview(content.Panel2Collapsed);};footer.Controls.Add(previewToggle,3,1);footer.SetColumnSpan(previewToggle,2);var folderTip=new ToolTip();folderTip.SetToolTip(previewToggle,"Показать или скрыть встроенный предпросмотр. F6. Отметки, папки и фильтры сохраняются.");folderTip.SetToolTip(preserveFolders,"Подтверждённые пути — по исходным томам. Все подтверждённые имена одинакового файла сохраняются. Остальные файлы — в папке «Без подтверждённой папки».");Disposed+=delegate{folderTip.Dispose();};layout.Controls.Add(footer,0,6);feedback.Dock=DockStyle.Fill;feedback.Tag="muted";feedback.AutoEllipsis=true;feedback.Font=new Font("Segoe UI",8.5F);feedback.Text=index.Items.Count==0?"В доступных источниках ничего не найдено. Это не доказывает окончательное уничтожение данных.":"Выбери строку для просмотра. Оригинальные файлы не запускаются.";layout.Controls.Add(feedback,0,7);
             query.TextChanged+=delegate{page=0;RefreshRows();};foreach(var filter in new[]{category,method,quality})filter.SelectedIndexChanged+=delegate{page=0;RefreshRows();};onlySelected.CheckedChanged+=delegate{page=0;RefreshRows();};previous.Click+=delegate{if(!busy){page--;RenderPage();}};next.Click+=delegate{if(!busy){page++;RenderPage();}};export.Click+=delegate{ExportSelected();};stop.Click+=delegate{if(cancellation!=null)cancellation.Cancel();};clear.Click+=delegate{if(busy)return;selected.Clear();RefreshRows();};
-            all.CheckedChanged+=delegate{if(binding||busy)return;foreach(var item in filtered){if(all.Checked)selected.Add(item.Path);else selected.Remove(item.Path);}RefreshRows();};
+            all.CheckedChanged+=delegate{if(binding||busy)return;foreach(string path in filtered.Paths(CancellationToken.None)){if(all.Checked)selected.Add(path);else selected.Remove(path);}RefreshRows();};
             grid.CurrentCellDirtyStateChanged+=delegate{if(grid.IsCurrentCellDirty)grid.CommitEdit(DataGridViewDataErrorContexts.Commit);};grid.CellValueChanged+=delegate(object sender,DataGridViewCellEventArgs e){if(binding||e.RowIndex<0||e.ColumnIndex!=0)return;var row=grid.Rows[e.RowIndex];var item=row.Tag as RecoveredItem;if(item==null)return;if(Convert.ToBoolean(row.Cells[0].Value))selected.Add(item.Path);else selected.Remove(item.Path);if(onlySelected.Checked)RefreshRows();else UpdateCount();};
             grid.ColumnHeaderMouseClick+=delegate(object sender,DataGridViewCellMouseEventArgs e){if(e.ColumnIndex<1||busy)return;ascending=sortColumn==e.ColumnIndex?!ascending:true;sortColumn=e.ColumnIndex;page=0;RefreshRows();};grid.SelectionChanged+=delegate{if(!binding)ShowSelection();};
-            content.SizeChanged+=delegate{FitPreview();};grid.SizeChanged+=delegate{FitResultColumns();};content.SplitterMoved+=delegate{if(!fittingPreview&&!content.Panel1Collapsed&&!content.Panel2Collapsed)preferredPreviewWidth=content.Panel2.Width+content.SplitterWidth;FitResultColumns();};Resize+=delegate{FitOverview();FitPreview();};Shown+=delegate{FitOverview();FitPreview();previewReady=true;ShowSelection();};FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy){e.Cancel=true;if(cancellation!=null)cancellation.Cancel();}};Disposed+=delegate{documentMediaPreview.Stop();if(previewCancellation!=null){previewCancellation.Cancel();previewCancellation.Dispose();previewCancellation=null;}if(previewImage.Image!=null){previewImage.Image.Dispose();previewImage.Image=null;}};BuildFolders();UiTheme.ApplyTree(this);FitOverview();RefreshRows();
+            content.SizeChanged+=delegate{FitPreview();};grid.SizeChanged+=delegate{FitResultColumns();};content.SplitterMoved+=delegate{if(!fittingPreview&&!content.Panel1Collapsed&&!content.Panel2Collapsed)preferredPreviewWidth=content.Panel2.Width+content.SplitterWidth;FitResultColumns();};Resize+=delegate{FitOverview();FitPreview();};Shown+=delegate{FitOverview();FitPreview();previewReady=true;ShowSelection();};FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy){e.Cancel=true;if(cancellation!=null)cancellation.Cancel();}};Disposed+=delegate{if(filtered!=null){filtered.Dispose();filtered=null;}documentMediaPreview.Stop();if(previewCancellation!=null){previewCancellation.Cancel();previewCancellation.Dispose();previewCancellation=null;}if(previewImage.Image!=null){previewImage.Image.Dispose();previewImage.Image=null;}};BuildFolders();UiTheme.ApplyTree(this);FitOverview();RefreshRows();
         }
         public void ShowOverview(bool expanded){overviewExpanded=expanded;FitOverview();}
         void FitOverview(){bool expanded=overviewExpanded??(ClientSize.Height>=760&&ClientSize.Width>=1050);overview.Compact=!expanded;overviewRow.Height=expanded?128:40;overviewToggle.Text=expanded?"Свернуть сводку":"Сводка";}
@@ -206,8 +194,16 @@ namespace UsbRecovery
         void UpdateCount(){int hidden=selectionSnapshot.Hidden;count.Text="Найдено "+filtered.Count+" · выбрано "+selected.Count+(hidden>0?" · вне фильтра "+hidden:"");binding=true;try{all.Checked=selectionSnapshot.AllSelected(selected.Count);}finally{binding=false;}export.Enabled=!busy&&selected.Count>0;clear.Enabled=!busy&&selected.Count>0;}
         void RefreshRows()
         {
-            if(busy)return;string term=query.Text.Trim();filtered=orderSnapshot.Filter(sortColumn,ascending,x=>FolderMatches(x)&&(category.SelectedIndex==0||RecoveryResultsSnapshot.DisplayCategory(x.Category)==Convert.ToString(category.SelectedItem))&&(method.SelectedIndex==0||x.Method==Convert.ToString(method.SelectedItem))&&(quality.SelectedIndex==0||Quality(x)==Convert.ToString(quality.SelectedItem))&&(!onlySelected.Checked||selected.Contains(x.Path))&&(x.Name.IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0||x.Path.IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0||x.Sha256.IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0||x.Copies.Any(y=>y.IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0)||Locations(x).Any(y=>y.Path.IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0)));
-            selectionSnapshot=ResultSelectionSnapshot.Capture(filtered.Select(x=>x.Path),selected);
+            if(busy)return;
+            var spec=new CatalogQuery(query.Text,category.SelectedIndex==0?null:Convert.ToString(category.SelectedItem),
+                method.SelectedIndex==0?null:Convert.ToString(method.SelectedItem),quality.SelectedIndex==0?null:Convert.ToString(quality.SelectedItem),
+                folderFilter,onlySelected.Checked,(CatalogSortColumn)sortColumn,ascending);
+            var nextView=queryProvider.Query(spec,selected,CancellationToken.None);
+            ResultSelectionSnapshot nextSelection;
+            try{nextSelection=nextView.MeasureSelection(selected,CancellationToken.None);}
+            catch{nextView.Dispose();throw;}
+            var previousView=filtered;filtered=nextView;selectionSnapshot=nextSelection;
+            if(previousView!=null)previousView.Dispose();
             RenderPage();
         }
 
@@ -219,9 +215,7 @@ namespace UsbRecovery
             page=Math.Max(0,Math.Min(page,(filtered.Count-1)/100));binding=true;
             try {
                 grid.Rows.Clear();
-                int start=page*100,end=Math.Min(start+100,filtered.Count);
-                for(int i=start;i<end;i++) {
-                    var item=filtered[i];
+                foreach(var item in filtered.ReadPage(page*100,100,CancellationToken.None)) {
                     int row=grid.Rows.Add(selected.Contains(item.Path),item.Name,RecoveryResultsSnapshot.DisplayCategory(item.Category),item.Bytes,item.Method,Quality(item));
                     grid.Rows[row].Tag=item;grid.Rows[row].Cells[1].ToolTipText=item.Path;
                 }

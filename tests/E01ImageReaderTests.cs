@@ -171,6 +171,15 @@ public static class E01ImageReaderTests
             // Verify with E01ImageReader
             Check(E01ImageReader.IsE01File(e01Path), "E01ImageReader identifies synthetic E01");
 
+            Check(ReadOnlyImageFactory.Detect(e01Path)==ReadOnlyImageKind.E01 &&
+                ReadOnlyImageFactory.ProbeDisplayLength(e01Path)==65536,"Factory recognizes E01 and logical size");
+            using(var routed=ReadOnlyImageFactory.OpenRead(e01Path))
+            {
+                Check(routed is E01ImageReader && !routed.CanWrite && routed.CanSeek,"Factory routes read-only E01");
+                routed.Position=32768+7;
+                Check(routed.ReadByte()==chunk1Data[7],"Factory E01 reads reconstructed second chunk");
+            }
+
             using (E01ImageReader reader = E01ImageReader.Open(e01Path))
             {
                 Check(reader.CanRead, "CanRead is true");

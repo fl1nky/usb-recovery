@@ -44,6 +44,15 @@ public static class VmdkImageReaderTests
 
             Check(VmdkImageReader.IsVmdkFile(descPath), "IsVmdkFile recognizes Flat VMDK descriptor");
 
+            Check(ReadOnlyImageFactory.Detect(descPath)==ReadOnlyImageKind.Vmdk &&
+                ReadOnlyImageFactory.ProbeDisplayLength(descPath)==payload.Length,"Factory recognizes VMDK and logical size");
+            using(var routed=ReadOnlyImageFactory.OpenRead(descPath))
+            {
+                Check(routed is VmdkImageReader && !routed.CanWrite && routed.CanSeek,"Factory routes read-only VMDK");
+                routed.Position=321;
+                Check(routed.ReadByte()==payload[321],"Factory VMDK reads flat extent instead of descriptor");
+            }
+
             using (VmdkImageReader reader = VmdkImageReader.Open(descPath))
             {
                 Check(reader.CanRead, "CanRead is true");

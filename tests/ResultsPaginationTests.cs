@@ -45,7 +45,7 @@ internal static class ResultsPaginationTests
         }
         return dir;
     }
-    static List<RecoveredItem> View(RecoveryFilesForm f) { return Field<List<RecoveredItem>>(f,"filtered"); }
+    static object View(RecoveryFilesForm f) { return Field<object>(f,"filtered"); }
     static void PageState(RecoveryFilesForm f, int first, int last, int rows, string status)
     {
         var g=Field<DataGridView>(f,"grid");
@@ -105,7 +105,7 @@ internal static class ResultsPaginationTests
             Field<DataGridView>(form,"grid").Rows[0].Cells[0].Value=false;
             PageState(form,0,99,100,"1 / 1");
             Check(!next.Enabled&&!back.Enabled,"100 exact rows: no phantom page");
-            Check(View(form).Count==100,"selection-only results rebuilt on removal");
+            Check((int)View(form).GetType().GetProperty("Count").GetValue(View(form),null)==100,"selection-only results rebuilt on removal");
         }
     }
 

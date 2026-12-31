@@ -23,12 +23,12 @@ namespace UsbRecovery
 
         internal static string Quality(RecoveredItem item)
         {
-            return String.IsNullOrEmpty(item.QualityLabel)?item.Status:item.QualityLabel;
+            return CatalogQueryRules.Quality(item);
         }
 
         static IEnumerable<RecoveredItem> Sort(IEnumerable<RecoveredItem> input,int sortColumn,bool sortAscending)
         {
-            Func<RecoveredItem,object> key=x=>sortColumn==3?(object)x.Bytes:sortColumn==2?RecoveryResultsSnapshot.DisplayCategory(x.Category):sortColumn==4?x.Method:sortColumn==5?Quality(x):x.Name;
+            Func<RecoveredItem,object> key=x=>sortColumn==3?(object)x.Bytes:sortColumn==2?CatalogQueryRules.DisplayCategory(x.Category):sortColumn==4?x.Method:sortColumn==5?Quality(x):x.Name;
             return (sortAscending?input.OrderBy(key):input.OrderByDescending(key)).ThenBy(x=>x.Path,StringComparer.OrdinalIgnoreCase);
         }
 

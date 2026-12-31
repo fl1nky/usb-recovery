@@ -127,6 +127,17 @@ public static class Qcow2ImageReaderTests
             Assert(Qcow2ImageReader.IsQcow2File(tempFile), "IsQcow2File detects valid file on disk");
             passed++;
 
+            Assert(ReadOnlyImageFactory.Detect(tempFile)==ReadOnlyImageKind.Qcow2 &&
+                ReadOnlyImageFactory.ProbeDisplayLength(tempFile)==1048576,"Factory recognizes QCOW2 and logical size");
+            passed++;
+            using(var routed=ReadOnlyImageFactory.OpenRead(tempFile))
+            {
+                Assert(routed is Qcow2ImageReader && !routed.CanWrite && routed.CanSeek,"Factory routes read-only QCOW2");
+                passed++;
+                Assert(routed.ReadByte()==(byte)'Q',"Factory QCOW2 reads mapped guest payload");
+                passed++;
+            }
+
             using (Qcow2ImageReader fileReader = Qcow2ImageReader.Open(tempFile))
             {
                 Assert(fileReader.Length == 1048576, "Opened fileReader length matches");

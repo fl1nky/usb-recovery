@@ -9,6 +9,8 @@ on:
       - 'src/Recovery/Infrastructure/RecoveryCore.cs'
       - 'src/Recovery/Infrastructure/ResumableCapture.cs'
       - 'src/Recovery/Storage/HfsPlusScout.cs'
+      - 'src/Recovery/Sources/VirtualDisk/**'
+      - 'src/Recovery/Infrastructure/LocalWebServer.cs'
       - 'helpers/recovery_engine/resumable_copy.py'
       - 'helpers/recovery_engine/recovery_io.py'
       - 'scripts/**'
@@ -65,6 +67,8 @@ jobs:
               ./tests/run_test.ps1 DocumentMediaPreviewTests -TestArguments @('--raster-reuse')
               ./tests/run_test.ps1 SourceRecoveryTests
               ./tests/run_test.ps1 HfsPlusScoutTests
+              ./tests/run_test.ps1 ReadOnlyImageFactoryTests
+              foreach ($readerTest in 'E01ImageReaderTests','VhdImageReaderTests','VhdxImageReaderTests','VmdkImageReaderTests','Aff4ImageReaderTests','Qcow2ImageReaderTests') { ./tests/run_test.ps1 $readerTest }
               ./tests/run_test.ps1 FolderNamespaceExportTests
               ./tests/run_test.ps1 ResumableCaptureTests
               ./tests/ResumableCaptureWave7HoldoutTests.ps1

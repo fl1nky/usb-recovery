@@ -23,7 +23,7 @@ namespace UsbRecovery
         public readonly long TotalBytes;
         public readonly bool SizeClipped;
         public readonly ReadOnlyCollection<RecoveryResultsCategory> Categories;
-        static readonly string[] CategoryNames={"Фотографии","Видео","Аудио","Документы","Архивы","Прочее"};
+        static readonly string[] CategoryNames=CatalogQueryRules.CategoryLabels();
         static readonly Color[] CategoryColors={Color.FromArgb(48,99,221),Color.FromArgb(117,94,203),Color.FromArgb(68,145,170),Color.FromArgb(54,139,109),Color.FromArgb(203,146,53),Color.FromArgb(147,159,177)};
         RecoveryResultsSnapshot(RecoveryFileIndex index)
         {
@@ -37,7 +37,7 @@ namespace UsbRecovery
             CheckedFiles=checkedCount;AttentionFiles=attention;UnknownFiles=total-checkedCount-attention;
             Categories=new ReadOnlyCollection<RecoveryResultsCategory>(CategoryNames.Select((name,i)=>new RecoveryResultsCategory(name,counts[i],CategoryColors[i])).ToList());
         }
-        public static string DisplayCategory(string category){return Array.IndexOf(CategoryNames,category)<0?"Прочее":category;}
+        public static string DisplayCategory(string category){return CatalogQueryRules.DisplayCategory(category);}
         public static RecoveryResultsSnapshot From(RecoveryFileIndex index){return new RecoveryResultsSnapshot(index);}
         public static string FormatBytes(long bytes)
         {

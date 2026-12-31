@@ -11,7 +11,7 @@ if ($VerifyForm) {
 }
 $exe = Join-Path $out 'ResultsSelectionCountTests.exe'
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-& $csc @options ("/out:" + $exe) (Join-Path $root 'src\Recovery\UI\ResultSelectionSnapshot.cs') (Join-Path $PSScriptRoot 'ResultsSelectionCountTests.cs') (Join-Path $PSScriptRoot 'FrameworkTarget.cs')
+& $csc @options ("/out:" + $exe) (Join-Path $root 'src\Recovery\Recovery\Results\Queries\ResultSelectionSnapshot.cs') (Join-Path $PSScriptRoot 'ResultsSelectionCountTests.cs') (Join-Path $PSScriptRoot 'FrameworkTarget.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Results selection test build failed.' }
 if ($VerifyForm) { Copy-Item -LiteralPath (Join-Path $out 'USB-Recovery.exe.config') -Destination ($exe + '.config') }
 & $exe
