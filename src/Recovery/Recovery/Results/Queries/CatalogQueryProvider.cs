@@ -9,6 +9,9 @@ namespace UsbRecovery
     internal interface ICatalogQueryProvider
     {
         ICatalogQuerySnapshot Query(CatalogQuery query,ISet<string> selectedPaths,CancellationToken cancel);
+        CatalogDescription Describe(CancellationToken cancel);
+        ICatalogFolderSnapshot Folders(CancellationToken cancel);
+        RecoveredItem[] ResolveSelected(ISet<string> selectedPaths,CancellationToken cancel);
     }
 
     // One stable set of ordered metadata rows. Changing the UI selection does
@@ -29,10 +32,34 @@ namespace UsbRecovery
     internal sealed class InMemoryCatalogQueryProvider : ICatalogQueryProvider
     {
         readonly ResultOrderSnapshot order;
-        internal InMemoryCatalogQueryProvider(IList<RecoveredItem> items)
+        readonly IList<RecoveredItem> items;
+        readonly int candidates;
+        internal InMemoryCatalogQueryProvider(IList<RecoveredItem> items,int candidates=0)
         {
             if(items==null)throw new ArgumentNullException("items");
-            order=new ResultOrderSnapshot(items);
+            this.items=items;this.candidates=candidates;order=new ResultOrderSnapshot(items);
+        }
+
+        public CatalogDescription Describe(CancellationToken cancel)
+        {return CatalogDescription.Calculate(items,candidates,cancel);}
+
+        public ICatalogFolderSnapshot Folders(CancellationToken cancel)
+        {return CatalogFolderOutline.Calculate(items,cancel);}
+
+        // The metadata references are the originals in catalogue order, not
+        // fresh paths derived from a display label. Duplicate keys preserve
+        // their original rows. Export still verifies paths, bytes and SHA-256.
+        public RecoveredItem[] ResolveSelected(ISet<string> selectedPaths,CancellationToken cancel)
+        {
+            if(selectedPaths==null)throw new ArgumentNullException("selectedPaths");
+            cancel.ThrowIfCancellationRequested();
+            var result=new List<RecoveredItem>();
+            foreach(var item in items)
+            {
+                cancel.ThrowIfCancellationRequested();
+                if(selectedPaths.Contains(item.Path))result.Add(item);
+            }
+            cancel.ThrowIfCancellationRequested();return result.ToArray();
         }
 
         public ICatalogQuerySnapshot Query(CatalogQuery query,ISet<string> selectedPaths,CancellationToken cancel)

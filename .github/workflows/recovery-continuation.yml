@@ -68,6 +68,8 @@ jobs:
               ./tests/run_test.ps1 SourceRecoveryTests
               ./tests/run_test.ps1 HfsPlusScoutTests
               ./tests/run_test.ps1 ReadOnlyImageFactoryTests
+              ./tests/CatalogRowStoreTests.ps1
+              ./tests/run_test.ps1 CatalogDiskStoreHoldoutTests
               foreach ($readerTest in 'E01ImageReaderTests','VhdImageReaderTests','VhdxImageReaderTests','VmdkImageReaderTests','Aff4ImageReaderTests','Qcow2ImageReaderTests') { ./tests/run_test.ps1 $readerTest }
               ./tests/run_test.ps1 FolderNamespaceExportTests
               ./tests/run_test.ps1 ResumableCaptureTests

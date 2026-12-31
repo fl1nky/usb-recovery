@@ -45,6 +45,8 @@ on:
       - 'src/Recovery/Recovery/Results/Queries/**'
       - 'tests/CatalogQueryProviderTests.cs'
       - 'tests/CatalogQueryProviderTests.ps1'
+      - 'tests/CatalogBrowseModelTests.cs'
+      - 'tests/CatalogBrowseModelTests.ps1'
       - 'tests/ExtraPhotoCandidateTests.cs'
       - 'tests/AdaptiveRecoveryUiTests.cs'
       - 'tests/ResultsPreviewLayoutTests.cs'
@@ -198,4 +200,5 @@ jobs:
           ./tests/ResultsPaginationTests.ps1
           ./tests/ResultOrderSnapshotTests.ps1 -RegressionOnly
           ./tests/CatalogQueryProviderTests.ps1
+          ./tests/CatalogBrowseModelTests.ps1
           ./tests/EarlyRecoveryPreviewTests.ps1

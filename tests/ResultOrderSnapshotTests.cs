@@ -135,7 +135,7 @@ internal static class ResultOrderSnapshotTests
             Check(!form.Visible&&!Field<bool>(form,"previewReady"),"no actual file preview");
             var snapshot=Field(Field(form,"queryProvider"),"order");
             var initialOrder=Field(snapshot,"ordered");
-            var loaded=Field<RecoveryFileIndex>(form,"index").Items;
+            var loaded=Field<IList<RecoveredItem>>(Field(form,"queryProvider"),"items");
             var grid=Field<DataGridView>(form,"grid");
             var query=Field<TextBox>(form,"query");
             var only=Field<CheckBox>(form,"onlySelected");

@@ -25,20 +25,15 @@ namespace UsbRecovery
         public readonly ReadOnlyCollection<RecoveryResultsCategory> Categories;
         static readonly string[] CategoryNames=CatalogQueryRules.CategoryLabels();
         static readonly Color[] CategoryColors={Color.FromArgb(48,99,221),Color.FromArgb(117,94,203),Color.FromArgb(68,145,170),Color.FromArgb(54,139,109),Color.FromArgb(203,146,53),Color.FromArgb(147,159,177)};
-        RecoveryResultsSnapshot(RecoveryFileIndex index)
+        RecoveryResultsSnapshot(CatalogSummary summary)
         {
-            var counts=new int[CategoryNames.Length];long size=0;bool clipped=false;int total=0,checkedCount=0,attention=0,unknownSize=0;
-            foreach(var item in index==null||index.Items==null?Enumerable.Empty<RecoveredItem>():index.Items){
-                if(item==null)continue;total++;int category=Array.IndexOf(CategoryNames,item.Category);counts[category<0?CategoryNames.Length-1:category]++;
-                if(item.Bytes<0)unknownSize++;else if(item.Bytes>Int64.MaxValue-size){size=Int64.MaxValue;clipped=true;}else size+=item.Bytes;
-                switch(item.Quality){case "decoded":case "container_crc":case "member_crc":checkedCount++;break;case "damaged":case "partial":case "read_errors":case "changed":attention++;break;}
-            }
-            UniqueFiles=total;Candidates=index==null?0:Math.Max(0,index.Candidates);TotalBytes=size;SizeClipped=clipped;UnknownSizeFiles=unknownSize;
-            CheckedFiles=checkedCount;AttentionFiles=attention;UnknownFiles=total-checkedCount-attention;
-            Categories=new ReadOnlyCollection<RecoveryResultsCategory>(CategoryNames.Select((name,i)=>new RecoveryResultsCategory(name,counts[i],CategoryColors[i])).ToList());
+            UniqueFiles=summary.UniqueFiles;Candidates=summary.Candidates;TotalBytes=summary.TotalBytes;SizeClipped=summary.SizeClipped;UnknownSizeFiles=summary.UnknownSizeFiles;
+            CheckedFiles=summary.CheckedFiles;AttentionFiles=summary.AttentionFiles;UnknownFiles=summary.UnknownFiles;
+            Categories=new ReadOnlyCollection<RecoveryResultsCategory>(CategoryNames.Select((name,i)=>new RecoveryResultsCategory(name,summary.CategoryCounts[i],CategoryColors[i])).ToList());
         }
+        internal static RecoveryResultsSnapshot FromSummary(CatalogSummary summary){return new RecoveryResultsSnapshot(summary);}
         public static string DisplayCategory(string category){return CatalogQueryRules.DisplayCategory(category);}
-        public static RecoveryResultsSnapshot From(RecoveryFileIndex index){return new RecoveryResultsSnapshot(index);}
+        public static RecoveryResultsSnapshot From(RecoveryFileIndex index){return FromSummary(CatalogSummary.Calculate(index==null?null:index.Items,index==null?0:index.Candidates,System.Threading.CancellationToken.None));}
         public static string FormatBytes(long bytes)
         {
             if(bytes<0)return "Неизвестно";string[] units={"Б","КиБ","МиБ","ГиБ","ТиБ","ПиБ","ЭиБ"};double value=bytes;int at=0;while(value>=1024&&at<units.Length-1){value/=1024;at++;}return value.ToString(at==0?"0":"0.#",CultureInfo.CurrentCulture)+" "+units[at];
@@ -69,7 +64,9 @@ namespace UsbRecovery
             timer.Tick+=delegate{if(!CanAnimate()){Finish();return;}double elapsed=stopwatch.Elapsed.TotalMilliseconds/320;reveal=1-Math.Pow(1-Math.Min(1,Math.Max(0,elapsed)),3);if(elapsed>=1){timer.Stop();stopwatch.Stop();}Invalidate();};
             MotionSettings.Changed+=MotionChanged;
         }
-        public void SetIndex(RecoveryFileIndex index){snapshot=RecoveryResultsSnapshot.From(index);AccessibleDescription=snapshot.UniqueFiles+" уникальных файлов, "+RecoveryResultsSnapshot.FormatBytes(snapshot.TotalBytes)+". Открываются или проверены CRC: "+snapshot.CheckedFiles+". С повреждениями: "+snapshot.AttentionFiles+". Нужна проверка: "+snapshot.UnknownFiles+". "+String.Join(", ",snapshot.Categories.Where(c=>c.Count>0).Select(c=>c.Name+": "+c.Count));Restart();}
+        public void SetIndex(RecoveryFileIndex index){SetSnapshot(RecoveryResultsSnapshot.From(index));}
+        internal void SetSummary(CatalogSummary summary){SetSnapshot(RecoveryResultsSnapshot.FromSummary(summary));}
+        void SetSnapshot(RecoveryResultsSnapshot value){snapshot=value;AccessibleDescription=snapshot.UniqueFiles+" уникальных файлов, "+RecoveryResultsSnapshot.FormatBytes(snapshot.TotalBytes)+". Открываются или проверены CRC: "+snapshot.CheckedFiles+". С повреждениями: "+snapshot.AttentionFiles+". Нужна проверка: "+snapshot.UnknownFiles+". "+String.Join(", ",snapshot.Categories.Where(c=>c.Count>0).Select(c=>c.Name+": "+c.Count));Restart();}
         bool CanAnimate(){return !compact&&!reduceMotion&&MotionSettings.Allowed&&Visible&&IsHandleCreated&&!IsDisposed&&!Disposing&&snapshot.UniqueFiles>0;}
         void Finish(){timer.Stop();stopwatch.Reset();reveal=1;Invalidate();}
         void Restart(){if(CanAnimate()){reveal=0;stopwatch.Restart();timer.Start();}else Finish();Invalidate();}
