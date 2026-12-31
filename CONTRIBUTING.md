@@ -18,6 +18,10 @@ The application is written to `.build\app\USB-Recovery.exe`. The restart test us
 | NTFS record and stream recovery | [Native component build and validation](docs/development/native-ntfs-build.md) |
 | Another engine, the UI or export | [Architecture map](docs/development/architecture.md) |
 
+### Optional code map (Graphify)
+
+For cross-module work, use the [local, code-only Graphify workflow](docs/development/graphify.md). Check the committed graph revision before a query; rebuild only when stale. Follow the reported file/line evidence back to source, then use measured profiles and regression tests to choose optimizations. Graph connectivity is not runtime cost. No global agent configuration, hooks or production dependency is needed.
+
 To run the PhotoRec integration test on a fresh checkout, restore the pinned tools using Python 3.12+ and run the test at your current Windows privilege level.
 
 ```powershell
