@@ -69,6 +69,9 @@ jobs:
               ./tests/run_test.ps1 ResumableCaptureTests
               ./tests/ResumableCaptureWave7HoldoutTests.ps1
               ./tests/ReleaseMetadataTests.ps1
+              ./tests/BuildUsageSafetyTests.ps1
+              pwsh -NoProfile -File tests/BuildUsageSafetyTests.ps1
+              if ($LASTEXITCODE -ne 0) { throw 'Build cleanup safety checks failed' }
               pwsh -NoProfile -File tests/ReleaseMetadataTests.ps1
               if ($LASTEXITCODE -ne 0) { throw 'Release metadata UTF-8 regression failed' }
               ./tests/run_test.ps1 NativeNtfsCheckpointTests -TestArguments @('.build/ntfs-cache-budget', 'Cache')
