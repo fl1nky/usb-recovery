@@ -14,7 +14,12 @@ if (-not (Test-Path $testFile)) {
     throw "Test file not found: $testFile"
 }
 
-$testBinDir = Join-Path $repo ".build\tests"
+$testBinDir = if ($TestName -eq 'TelegramUiTests') {
+    # HelperClient launches an executable from its own runtime/tools path.
+    # Keep this synthetic worker and archive separate from a real developer
+    # bundle and from other or previously executed UI tests.
+    Join-Path $repo ('.build\telegram-ui-' + [Guid]::NewGuid().ToString('N'))
+} else { Join-Path $repo ".build\tests" }
 if (-not (Test-Path $testBinDir)) {
     New-Item -ItemType Directory -Path $testBinDir -Force | Out-Null
 }
@@ -55,10 +60,6 @@ if ($TestName -eq 'HelperCheckpointProtocolTests') {
 if ($TestName -eq 'TelegramPlatformUiTests') {
     $extraSources += (Join-Path $repo "tests\TelegramPlatformProtocolFixture.cs")
 }
-if ($TestName -eq 'TelegramUiTests') {
-    $extraSources += (Join-Path $repo "tests\TelegramUiProtocolFixture.cs")
-}
-
 $args = @(
     '/nologo',
     '/codepage:65001',
@@ -74,6 +75,13 @@ if ($LASTEXITCODE -ne 0) {
     throw "Compilation of $TestName failed with code $LASTEXITCODE"
 }
 Copy-Item (Join-Path $repo "src\Recovery\app.config") "$exe.config" -Force
+if ($TestName -eq 'TelegramUiTests') {
+    $workerDir = Join-Path $testBinDir 'tools\recovery-helper'
+    New-Item -ItemType Directory -Path $workerDir -Force | Out-Null
+    $worker = Join-Path $workerDir 'recovery-helper.exe'
+    & $csc /nologo /target:exe /platform:x64 /warnaserror+ /codepage:65001 /reference:System.Web.Extensions.dll ("/out:$worker") (Join-Path $repo 'tests\TelegramUiProtocolFixture.cs')
+    if ($LASTEXITCODE -ne 0) { throw 'Synthetic Telegram UI worker compilation failed.' }
+}
 
 # Fresh bounded fixture roots for standalone stress tests. Existing explicit
 # -TestArguments still overrides these defaults.

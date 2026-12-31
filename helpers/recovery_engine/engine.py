@@ -1610,6 +1610,11 @@ def main():
                     result = {"status": "error", "code": "IO_ERROR"}
             storage_emit("result", **result)
             return 2 if result["status"] == "error" else 0
+        if request.get("protocol") == 1 and request.get("operation") == "telegram_ios_backup_inventory":
+            from telegram_ios_backup_inventory import inventory_status
+            result = inventory_status(request)
+            emit("result", **result)
+            return 2 if result["status"] == "error" else 0
         if request.get("protocol") == 1 and request.get("operation") == "telegram_analyze":
             from telegram_auto import analyze, AutoError
             try:

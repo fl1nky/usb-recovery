@@ -365,6 +365,44 @@ def inventory(source, cancel=None):
     return base
 
 
+def inventory_status(request):
+    """Public worker operation: fixed, aggregate status only.
+
+    Unlike the standalone developer CLI, this result intentionally includes
+    no logical paths, account identifiers, backup IDs or file digests.
+    """
+    if (set(request) != {"protocol", "operation", "source"} or
+            type(request["source"]) is not str or not request["source"].strip() or
+            len(request["source"]) > 32767 or "\0" in request["source"]):
+        return {"status": "error", "code": "INVALID_REQUEST"}
+    report = inventory(request["source"])
+    status = report["status"]
+    cases = {
+        "readable_candidates_require_authorized_copy": ("complete", "IOS_BACKUP_READABLE_CANDIDATES"),
+        "absent_or_excluded_or_unrecognized": ("complete", "IOS_BACKUP_NO_MATCH"),
+        "no_readable_database_candidates": ("complete", "IOS_BACKUP_NO_READABLE_DB"),
+        "backup_encrypted_not_opened": ("partial", "IOS_BACKUP_ENCRYPTED"),
+        "backup_encryption_unknown": ("partial", "IOS_BACKUP_ENCRYPTION_UNKNOWN"),
+        "backup_metadata_missing": ("partial", "IOS_BACKUP_METADATA_MISSING"),
+        "unsafe_root": ("partial", "IOS_BACKUP_UNSAFE_PATH"),
+        "unsafe_directory": ("partial", "IOS_BACKUP_UNSAFE_PATH"),
+        "unsafe_file": ("partial", "IOS_BACKUP_UNSAFE_PATH"),
+        "inventory_cancelled": ("error", "IOS_BACKUP_CANCELLED"),
+        "inventory_cancelled_or_limit": ("partial", "IOS_BACKUP_LIMIT"),
+        "manifest_candidate_limit": ("partial", "IOS_BACKUP_LIMIT"),
+        "metadata_size_limit": ("partial", "IOS_BACKUP_LIMIT"),
+        "source_changed": ("partial", "IOS_BACKUP_SOURCE_CHANGED"),
+    }
+    state, warning = cases.get(status, ("partial", "IOS_BACKUP_UNSUPPORTED"))
+    candidates = report["candidates"]
+    readable = sum(c["kind"] == "db_sqlite" and c["state"] == "readable_header_candidate" for c in candidates)
+    if state == "error":
+        return {"status": state, "code": "CANCELLED"}
+    return {"status": state, "code": "OK" if state == "complete" else "PARTIAL_DATA",
+            "warnings": [warning], "files": len(candidates), "readable_sources": readable,
+            "messages": 0}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("backup", help="Explicit owner-authorized fixed local backup copy")

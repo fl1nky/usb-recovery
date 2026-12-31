@@ -1,10 +1,12 @@
 """Synthetic, offline iOS backup inventory tests. No real backup/device."""
 from contextlib import contextmanager, closing
 import hashlib
+import json
 import os
 from pathlib import Path
 import plistlib
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -74,6 +76,56 @@ class IosBackupInventoryTests(unittest.TestCase):
         self.assertEqual(fingerprint(self.backup), before)
         self.assertEqual(result["messages_recovered"], 0)
         return result
+
+    def public_worker(self, **fields):
+        request = dict(protocol=1, operation="telegram_ios_backup_inventory", source=str(self.backup))
+        request.update(fields)
+        before = fingerprint(self.work)
+        process = subprocess.run([sys.executable, "-B", str(ROOT / "helpers/recovery_engine/engine.py")],
+            input=json.dumps(request), encoding="utf-8", capture_output=True, timeout=30)
+        self.assertEqual(fingerprint(self.work), before, "Presence checks create no files and modify no inputs")
+        self.assertEqual(process.stderr, "")
+        report = json.loads(process.stdout.splitlines()[-1])
+        self.assertEqual(report["type"], "result")
+        self.assertTrue(set(report) <= {"protocol", "event", "type", "status", "code", "warnings",
+                                       "files", "readable_sources", "messages"})
+        return process.returncode, report, process.stdout
+
+    def test_public_worker_only_aggregate_status_for_owned_readable_copy(self):
+        base = self.entry(data=self.db)
+        self.entry(DB+"-wal",data=self.wal)
+        other = self.entry(domain="AppDomain-com.other",data=b"other app secret marker")
+        rc,result,stdout = self.public_worker()
+        self.assertEqual((rc,result["status"],result["code"]),(0,"complete","OK"))
+        self.assertEqual((result["files"],result["readable_sources"],result["messages"]),(2,1,0))
+        self.assertEqual(result["warnings"],["IOS_BACKUP_READABLE_CANDIDATES"])
+        for secret in (base.name,other.name,"account-42","AppDomain-com.other",
+                       "other app secret marker",str(self.backup),hashlib.sha256(self.db).hexdigest()):
+            self.assertNotIn(secret,stdout)
+
+    def test_public_worker_other_app_only_and_encrypted_backup(self):
+        self.entry(domain="AppDomain-com.other",data=b"not Telegram")
+        rc,result,_ = self.public_worker()
+        self.assertEqual((rc,result["files"],result["readable_sources"],result["messages"]),(0,0,0,0))
+        self.assertEqual(result["warnings"],["IOS_BACKUP_NO_MATCH"])
+        self.plist(True)
+        self.entry(data=self.db)
+        (self.backup/"Manifest.db").write_bytes(b"synthetic unreadable encrypted index")
+        rc,result,_ = self.public_worker()
+        self.assertEqual((rc,result["status"],result["warnings"]),(0,"partial",["IOS_BACKUP_ENCRYPTED"]))
+        self.assertEqual((result["files"],result["readable_sources"],result["messages"]),(0,0,0))
+
+    def test_public_worker_refuses_unrequested_output_secrets_and_missing_path(self):
+        for fields in ({"destination":str(self.work/"new-output")},
+                       {"secrets":{"password":"NOT_PROCESSED"}},
+                       {"options":{"auto_extract":True}},
+                       {"source":""}):
+            with self.subTest(fields=fields):
+                rc,result,stdout = self.public_worker(**fields)
+                self.assertEqual((rc,result["status"],result["code"]),(2,"error","INVALID_REQUEST"))
+                self.assertNotIn("NOT_PROCESSED",stdout)
+        rc,result,_ = self.public_worker(source=str(self.work/"missing"))
+        self.assertEqual((rc,result["status"],result["messages"]),(0,"partial",0))
 
     def test_exact_candidates_hash_and_domain_isolation(self):
         base = self.entry(data=self.db)

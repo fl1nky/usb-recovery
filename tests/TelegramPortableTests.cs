@@ -20,6 +20,14 @@ public static class TelegramPortableTests
             Check(allDevice.Contains("Копия всего iPhone пропущена") && !allDevice.Contains("переписки не найдены"), "device-wide backup skipped, not searched");
             string opaque = TelegramAnalysisService.Summary(new HelperResult { Status="partial", Warnings=new[]{"TELEGRAM_DB_NO_READABLE_SQLITE_HEADER"} });
             Check(opaque.Contains("нет читаемого заголовка SQLite") && !opaque.Contains("переписки не найдены"), "opaque file is not proof of encryption or missing history");
+            string candidates=TelegramAnalysisService.IosBackupInventorySummary(new HelperResult{Status="complete",Files=2,ReadableSources=1,Warnings=new[]{"IOS_BACKUP_READABLE_CANDIDATES"}});
+            Check(candidates.Contains("Читаемых заголовков баз: 1")&&candidates.Contains("наличие сообщений не проверялось"),"inventory result is only presence, not message recovery");
+            string excluded=TelegramAnalysisService.IosBackupInventorySummary(new HelperResult{Status="complete",Warnings=new[]{"IOS_BACKUP_NO_MATCH"}});
+            Check(excluded.Contains("могут быть исключены")&&!excluded.Contains("удалены"),"absence does not imply deletion");
+            string encrypted=TelegramAnalysisService.IosBackupInventorySummary(new HelperResult{Status="partial",Warnings=new[]{"IOS_BACKUP_ENCRYPTED"}});
+            Check(encrypted.Contains("Индекс и файлы приложения не открывались"),"encrypted backup remains unopened");
+            string invalid=TelegramAnalysisService.IosBackupInventorySummary(new HelperResult{Status="complete",Files=2,ReadableSources=1,Messages=1,Warnings=new[]{"IOS_BACKUP_READABLE_CANDIDATES"}});
+            Check(!invalid.Contains("Читаемых заголовков")&&invalid.Contains("завершить не удалось"),"unexpected nonzero messages fails closed");
             string source = Path.Combine(testRoot, "input"), output = Path.Combine(testRoot, "archive");
             string hidden = Path.Combine(source, ".hidden", "nested"); Directory.CreateDirectory(hidden);
             File.SetAttributes(Path.Combine(source, ".hidden"), FileAttributes.Directory | FileAttributes.Hidden);

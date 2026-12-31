@@ -337,6 +337,7 @@ namespace UsbRecovery
         readonly Button choose = new Button(), analyze = new Button(), search = new Button(), previous = new Button(), next = new Button(), cancelButton = new Button(), openAttachment = new Button(), copy = new Button(), fullText = new Button();
         readonly Label count = new Label();
         readonly TextBox analysisStatus = new TextBox();
+        string archiveAnalysisStatus = "";
         readonly RecoveryActivityView analysisActivity=new RecoveryActivityView();
         readonly Panel analysisState=new Panel();
         TableLayoutPanel contentLayout;
@@ -355,6 +356,7 @@ namespace UsbRecovery
         public bool UseRegex { get { return regexMode.Checked; } }
         public event EventHandler AnalyzeRequested;
         public event EventHandler AnalysisCancelRequested;
+        public event Action<string> IosBackupInventoryRequested;
 
         public ArchiveSearchPanel()
         {
@@ -413,7 +415,10 @@ namespace UsbRecovery
         {
             if (value && busy) throw new InvalidOperationException("SEARCH_IN_PROGRESS");
             analysisBusy = value;
-            if (!String.IsNullOrEmpty(message)) analysisStatus.Text = message;
+            if (!String.IsNullOrEmpty(message)) {
+                analysisStatus.Text = message;
+                if(!value)archiveAnalysisStatus=message;
+            }
             analysisActivity.IsActive=value;analysisActivity.SetPhase("Анализ Telegram",message??"Чтение доступных локальных файлов");analysisActivity.Visible=value;analysisStatus.Visible=!value;
             if(contentLayout!=null)contentLayout.RowStyles[2].Height=value?124:50;
             if(value)analysisActivity.BringToFront();else analysisStatus.BringToFront();
@@ -430,6 +435,22 @@ namespace UsbRecovery
         {
             SetAnalysisBusy(false, message); ClearResults(); count.Text = "Анализ не завершён";
         }
+        public void SetInventoryBusy(bool value, string message)
+        {
+            if (value && busy) throw new InvalidOperationException("SEARCH_IN_PROGRESS");
+            analysisBusy = value;
+            analysisStatus.Text = !value&&!String.IsNullOrEmpty(archive.Text)&&!String.IsNullOrEmpty(archiveAnalysisStatus)
+                ? message+"\r\n\r\nОткрытый архив: "+archiveAnalysisStatus : message;
+            analysisActivity.IsActive = value;
+            analysisActivity.SetPhase("Проверка состава копии iPhone", message);
+            analysisActivity.Visible = value;
+            analysisStatus.Visible = !value;
+            if(contentLayout!=null)contentLayout.RowStyles[2].Height=value?124:72;
+            if(value)analysisActivity.BringToFront();else analysisStatus.BringToFront();
+            // Inventory is only a local presence check. Keep the currently
+            // opened archive, query and its result rows unchanged.
+            SetBusy(busy || analysisBusy);
+        }
         public void SelectArchive(string path) { if (File.Exists(path)) path = Path.GetDirectoryName(path); archive.Text = path ?? ""; if (busy) { rerun = true; if (cancellation != null) cancellation.Cancel(); } else if (IsHandleCreated) StartSearch(0); }
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); if (!String.IsNullOrEmpty(archive.Text)) BeginInvoke(new Action(() => StartSearch(0))); }
         public void FocusQuery() { query.Focus(); }
@@ -445,6 +466,14 @@ namespace UsbRecovery
             var menu = new ContextMenuStrip();
             menu.Items.Add("Автопоиск на компьютере", null, delegate { SetAnalysisSource(null); });
             menu.Items.Add("Папка / копия телефона…", null, delegate { using (var d = new FolderBrowserDialog { Description = "Локальная копия Telegram или папка с дампами", ShowNewFolderButton = false }) if (d.ShowDialog(this) == DialogResult.OK) SetAnalysisSource(d.SelectedPath); });
+            menu.Items.Add("Проверить состав копии iPhone…", null, delegate {
+                if(IsBusy)return;
+                using(var d=new FolderBrowserDialog{Description="Выбери собственную неподвижную локальную копию iPhone. Проверяется наличие файлов Telegram, не переписка.",ShowNewFolderButton=false}){
+                    if(d.ShowDialog(this)!=DialogResult.OK)return;
+                    if(MessageBox.Show(this,"Проверить только наличие данных Telegram в выбранной собственной копии? Переписка не читается, файлы не извлекаются, устройство не подключается.","Проверка состава копии",MessageBoxButtons.OKCancel,MessageBoxIcon.Information)!=DialogResult.OK)return;
+                    var handler=IosBackupInventoryRequested;if(handler!=null)handler(d.SelectedPath);
+                }
+            });
             menu.Items.Add("Дамп памяти / файл…", null, delegate { using (var d = new OpenFileDialog { Title = "Предоставленный локальный дамп или база Telegram", Filter = "Дампы и базы|*.dmp;*.dump;*.mem;*.hprof;*.raw;*.bin;*.db;*.sqlite|Все файлы|*.*" }) if (d.ShowDialog(this) == DialogResult.OK) SetAnalysisSource(d.FileName); });
             menu.Closed += delegate { menu.Dispose(); }; menu.Show(analysisSource, new Point(0, analysisSource.Height));
         }

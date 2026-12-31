@@ -9,6 +9,63 @@ namespace UsbRecovery
 {
     public static class TelegramAnalysisService
     {
+        // A separate, explicitly chosen local inventory operation. No message
+        // import, output directory, Desktop secret or device connection.
+        public static string InventoryIosBackup(string source, CancellationToken cancel)
+        {
+            cancel.ThrowIfCancellationRequested();
+            if (String.IsNullOrWhiteSpace(source)) throw new IOException("ANALYSIS_PATH_UNSAFE");
+            string path = Path.GetFullPath(source);
+            if (path.StartsWith(@"\\", StringComparison.Ordinal) || !Directory.Exists(path)) throw new IOException("ANALYSIS_PATH_UNSAFE");
+            var result = HelperClient.Run(HelperClient.Executable,
+                new { protocol = 1, operation = "telegram_ios_backup_inventory", source = path }, cancel, null);
+            return IosBackupInventorySummary(result);
+        }
+
+        public static string IosBackupInventorySummary(HelperResult result)
+        {
+            const string prefix = "Проверка состава копии (без чтения переписки). ";
+            if (result == null || result.Status == "error" || result.Messages != 0 ||
+                result.Warnings == null || result.Warnings.Length != 1 || result.Files > 128 ||
+                result.ReadableSources < 0 || result.ReadableSources > result.Files ||
+                (result.Status != "partial" && result.Status != "complete") ||
+                (result.Status == "partial" && (result.Files != 0 || result.ReadableSources != 0)))
+                return prefix + "Проверку завершить не удалось.";
+            switch (result.Warnings[0]) {
+                case "IOS_BACKUP_READABLE_CANDIDATES":
+                    if (result.Status != "complete" || result.ReadableSources == 0) break;
+                    return prefix + "Подходящих записей базы и журнала: " + result.Files + ". Читаемых заголовков баз: " + result.ReadableSources + ". Это кандидаты; наличие сообщений не проверялось. Для анализа нужна отдельно предоставленная копия именно Telegram.";
+                case "IOS_BACKUP_NO_MATCH":
+                    if (result.Status != "complete" || result.Files != 0 || result.ReadableSources != 0) break;
+                    return prefix + "В каталоге копии не обнаружены поддерживаемые записи Telegram. Данные могут быть исключены из бэкапа или иметь другой формат.";
+                case "IOS_BACKUP_NO_READABLE_DB":
+                    if (result.Status != "complete" || result.Files == 0 || result.ReadableSources != 0) break;
+                    return prefix + "Подходящих записей: " + result.Files + ". Ни одна база не имеет проверенного читаемого заголовка. Причина не установлена.";
+                case "IOS_BACKUP_ENCRYPTED":
+                    if (result.Status != "partial") break;
+                    return prefix + "Копия помечена как зашифрованная. Индекс и файлы приложения не открывались.";
+                case "IOS_BACKUP_ENCRYPTION_UNKNOWN":
+                    if (result.Status != "partial") break;
+                    return prefix + "Состояние шифрования не установлено. Проверка файлов не проводилась.";
+                case "IOS_BACKUP_METADATA_MISSING":
+                    if (result.Status != "partial") break;
+                    return prefix + "Выбери папку копии с Manifest.plist и Manifest.db.";
+                case "IOS_BACKUP_UNSAFE_PATH":
+                    if (result.Status != "partial") break;
+                    return prefix + "Путь не подходит для безопасного чтения неподвижной локальной копии.";
+                case "IOS_BACKUP_LIMIT":
+                    if (result.Status != "partial") break;
+                    return prefix + "Достигнут лимит проверки. Полнота результата не установлена.";
+                case "IOS_BACKUP_SOURCE_CHANGED":
+                    if (result.Status != "partial") break;
+                    return prefix + "Копия изменилась в ходе проверки. Результат отброшен.";
+                case "IOS_BACKUP_UNSUPPORTED":
+                    if (result.Status != "partial") break;
+                    return prefix + "Не удалось подтвердить читаемый поддерживаемый каталог копии.";
+            }
+            return prefix + "Результат не соответствует протоколу.";
+        }
+
         // Explicit roots are provided by development fixtures only. The normal
         // button uses the worker's bounded, Telegram-specific discovery list.
         public static HelperResult Analyze(string destination, string[] roots, CancellationToken cancel, Action<string> progress)

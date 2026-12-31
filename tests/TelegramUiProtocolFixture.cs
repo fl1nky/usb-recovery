@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Text;
 using System.Web.Script.Serialization;
 
@@ -12,6 +13,12 @@ public static class TelegramUiProtocolFixture
             Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
             var json = new JavaScriptSerializer();
             var request = json.Deserialize<Dictionary<string, object>>(Console.ReadLine());
+            if(Convert.ToString(request["operation"])=="telegram_ios_backup_inventory"){
+                if(args.Length!=0||request.Count!=3||!request.ContainsKey("source")||
+                    Convert.ToInt32(request["protocol"])!=1||Path.GetFileName(Convert.ToString(request["source"]))!="synthetic-archive")return 5;
+                Console.WriteLine(json.Serialize(new{protocol=1,type="result",status="complete",code="OK",files=2,readable_sources=1,messages=0,warnings=new[]{"IOS_BACKUP_READABLE_CANDIDATES"}}));
+                return 0;
+            }
             if (args.Length != 0 || Convert.ToString(request["operation"]) != "search" || Convert.ToString(request["app"]) != "Telegram" || Convert.ToString(request["sort"]) != "latest") return 2;
             if (Convert.ToString(request["query"]) == "regex-protocol" && Convert.ToString(request["query_mode"]) != "regex") return 4;
             bool empty = Convert.ToString(request["query"]) == "ничего";

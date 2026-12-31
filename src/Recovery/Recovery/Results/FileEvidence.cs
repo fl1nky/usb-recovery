@@ -41,19 +41,103 @@ namespace UsbRecovery
         long? sourceBytes;
         bool readMapBound;
         static JavaScriptSerializer Json(){return new JavaScriptSerializer{MaxJsonLength=128*1024*1024};}
+        // A malformed/oversized/mismatched map is uncertainty, not a clean image
+        // or a partly trustworthy subset of ranges. Legacy integer-only maps
+        // retain their local overlap semantics, including duplicate extents.
+        sealed class ReadMapSnapshot
+        {
+            public bool Present,Valid,Full,Clean;
+            public string Sha256;
+            public long UnreadBytes;
+            public List<FileExtent> Ranges=new List<FileExtent>();
+        }
+        const int ReadMapMaximumBytes=2*1024*1024;
+        static ReadMapSnapshot InspectReadMap(string path,long? expectedBytes)
+        {
+            var result=new ReadMapSnapshot();
+            if(path==null||!File.Exists(path))return result;
+            result.Present=true;
+            try{
+                if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)return result;
+                byte[] bytes;
+                using(var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read)){
+                    if(stream.Length<=0||stream.Length>ReadMapMaximumBytes)return result;
+                    bytes=new byte[(int)stream.Length];int at=0;
+                    while(at<bytes.Length){int n=stream.Read(bytes,at,bytes.Length-at);if(n==0)return result;at+=n;}
+                    if(stream.ReadByte()!=-1)return result;
+                }
+                using(var sha=System.Security.Cryptography.SHA256.Create())
+                    result.Sha256=BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-","").ToLowerInvariant();
+                string text=new System.Text.UTF8Encoding(false,true).GetString(bytes).TrimStart('﻿');
+                var row=Json().DeserializeObject(text) as Dictionary<string,object>;long unread;
+                if(row==null||!MappingNumber(row,"unreadBytes",out unread)||unread<0)return result;
+                bool full=row.ContainsKey("status")||row.ContainsKey("size")||row.ContainsKey("copied");
+                long bound=expectedBytes??Int64.MaxValue;
+                if(full){
+                    long size,copied;object state;
+                    if(!MappingNumber(row,"size",out size)||size<=0||expectedBytes.HasValue&&expectedBytes.Value!=size||
+                        !MappingNumber(row,"copied",out copied)||copied!=size||!row.TryGetValue("status",out state)||
+                        !(state is string)||(string)state!=(unread==0?"complete":"complete_with_read_errors"))return result;
+                    bound=size;
+                }
+                if(unread>bound)return result;
+                object raw;if(!row.TryGetValue("ranges",out raw))return result;var values=raw as IList;
+                if(values==null||values.Count>ResumableCapture.MaximumRanges)return result;
+                var ranges=new List<FileExtent>();
+                foreach(object item in values){
+                    var range=item as Dictionary<string,object>;long offset,length;
+                    if(range==null||!MappingNumber(range,"Offset",out offset)||!MappingNumber(range,"Length",out length)||
+                        offset<0||length<=0||offset>bound-length)return result;
+                    ranges.Add(new FileExtent{Offset=offset,Length=length});
+                }
+                ranges=Merge(ranges);
+                if(ranges.Sum(x=>x.Length)!=unread)return result;
+                result.Valid=true;result.Full=full;result.Clean=full&&unread==0;result.UnreadBytes=unread;result.Ranges=ranges;
+            }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}catch(InvalidOperationException){}catch(OverflowException){}
+            return result;
+        }
+        static Dictionary<string,object> ReadMapSession(string root)
+        {
+            try{
+                string path=RecoveryCatalog.SafeFile(root,RecoverySession.FileName);
+                if(File.Exists(path)&&new FileInfo(path).Length<=64L*1024*1024)return Read(root,RecoverySession.FileName);
+            }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}catch(InvalidOperationException){}
+            return null;
+        }
+        static bool MapBindingMatches(ReadMapSnapshot map,Dictionary<string,object> session,string field)
+        {
+            object raw;if(session==null||!session.TryGetValue(field,out raw)||raw==null)return true;
+            return raw is string&&ValidSha((string)raw)&&map.Valid&&String.Equals((string)raw,map.Sha256,StringComparison.OrdinalIgnoreCase);
+        }
+        static bool CaptureMapConflicts(string root,Dictionary<string,object> session,ReadMapSnapshot map)
+        {
+            string sha;long bytes;if(!map.Valid||!SourceScope(session,out sha,out bytes))return false;
+            foreach(string name in new[]{"capture.json","source-image.json"}){
+                try{
+                    string path=RecoveryCatalog.SafeFile(root,name);
+                    if(!File.Exists(path)||new FileInfo(path).Length>1024*1024)continue;
+                    var report=Read(root,name);long size,unread;
+                    if(report==null||!MappingNumber(report,"size",out size)||size!=bytes||
+                        !String.Equals(Value(report,"sha256"),sha,StringComparison.OrdinalIgnoreCase))continue;
+                    string status=Value(report,"status");
+                    if(status!="complete"&&status!="complete_with_read_errors")continue;
+                    if(!MappingNumber(report,"unreadBytes",out unread)||unread!=map.UnreadBytes||
+                        status!=(unread==0?"complete":"complete_with_read_errors"))return true;
+                }catch(IOException){return true;}catch(UnauthorizedAccessException){return true;}catch(ArgumentException){return true;}catch(InvalidOperationException){return true;}
+            }
+            return false;
+        }
         public static bool HasUnreadSource(string root,string image=null)
         {
-            foreach(string map in new[]{Path.Combine(root,"source-read-errors.json"),image==null?null:image+".read-errors.json"}){
-                if(map==null||!File.Exists(map))continue;
-                try{
-                    if(new FileInfo(map).Length>2L*1024*1024||(File.GetAttributes(map)&FileAttributes.ReparsePoint)!=0)return true;
-                    var row=Json().Deserialize<Dictionary<string,object>>(File.ReadAllText(map));
-                    if(row==null||Number(row,"unreadBytes",-1)!=0||Rows(row,"ranges").Any()||Value(row,"status")!="complete")return true;
-                    long size=Number(row,"size",-1);object ranges;
-                    if(size<=0||Number(row,"copied",-1)!=size||image!=null&&new FileInfo(image).Length!=size||!row.TryGetValue("ranges",out ranges)||!(ranges is IEnumerable)||ranges is string)return true;
-                }
-                catch(IOException){return true;}catch(UnauthorizedAccessException){return true;}catch(ArgumentException){return true;}catch(InvalidOperationException){return true;}
-            }
+            var session=ReadMapSession(root);long bytes;string sha;
+            long? expected=SourceScope(session,out sha,out bytes)?(long?)bytes:null;
+            if(image!=null){try{expected=new FileInfo(image).Length;}catch(IOException){return true;}catch(UnauthorizedAccessException){return true;}}
+            var local=InspectReadMap(Path.Combine(root,"source-read-errors.json"),expected);
+            var original=InspectReadMap(image==null?null:image+".read-errors.json",expected);
+            foreach(var map in new[]{local,original})if(map.Present&&(!map.Valid||!map.Clean||CaptureMapConflicts(root,session,map)))return true;
+            if(!MapBindingMatches(local,session,"ReadMapSha256")||
+                !MapBindingMatches(image==null?local:original,session,"SourceReadMapSha256")||
+                local.Present&&original.Present&&!String.Equals(local.Sha256,original.Sha256,StringComparison.OrdinalIgnoreCase))return true;
             return HasCapturedReadErrors(root,image);
         }
         static bool HasCapturedReadErrors(string root,string image)
@@ -159,14 +243,16 @@ namespace UsbRecovery
         {long alternateBytes=0;int alternateExtentCount=0;return Load(root,0,ref alternateBytes,ref alternateExtentCount);}
         static FileEvidence Load(string root,int depth,ref long alternateBytes,ref int alternateExtentCount)
         {
-            var result=new FileEvidence();var map=Read(root,"source-read-errors.json");
+            var result=new FileEvidence();
             var localSession=Read(root,RecoverySession.FileName);string localSha;long localBytes;
             if(SourceScope(localSession,out localSha,out localBytes)){result.sourceSha256=localSha.ToLowerInvariant();result.sourceBytes=localBytes;}
             result.HasReadErrors=HasUnreadSource(root);
-            foreach(var range in Rows(map,"ranges")){long offset=Number(range,"Offset",-1),length=Number(range,"Length");if(offset>=0&&length>0&&offset<=Int64.MaxValue-length)result.Unread.Add(new FileExtent{Offset=offset,Length=length});}
-            result.Unread=Merge(result.Unread);
-            if(map!=null&&Number(map,"unreadBytes",-1)!=result.Unread.Sum(x=>x.Length))result.Unread.Clear();
-            result.readMapBound=result.sourceBytes.HasValue&&map!=null&&Number(map,"size",-1)==result.sourceBytes.Value&&Number(map,"copied",-1)==result.sourceBytes.Value&&Value(map,"status")=="complete_with_read_errors"&&result.Unread.Count>0&&result.Unread.All(range=>range.Offset<=result.sourceBytes.Value-range.Length);
+            var map=InspectReadMap(Path.Combine(root,"source-read-errors.json"),result.sourceBytes);
+            bool consistent=map.Valid&&MapBindingMatches(map,localSession,"ReadMapSha256")&&
+                MapBindingMatches(map,localSession,"SourceReadMapSha256")&&!CaptureMapConflicts(root,localSession,map);
+            if(consistent)result.Unread=map.Ranges;
+            else if(map.Present)result.HasReadErrors=true;
+            result.readMapBound=consistent&&result.sourceBytes.HasValue&&map.Full&&!map.Clean&&result.Unread.Count>0;
             foreach(var row in Rows(Read(root,"container-search.json"),"files"))result.Add(Value(row,"path"),Number(row,"offset",-1),Number(row,"bytes"),"container");
             foreach(var row in Rows(Read(root,"extra-photo-search.json"),"files")){
                 string path=Value(row,"path"),sha=Value(row,"sha256"),check=Value(row,"check");

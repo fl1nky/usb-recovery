@@ -8,6 +8,9 @@ on:
       - 'src/Recovery/Infrastructure/TelegramAnalysisService.cs'
       - 'src/Recovery/Infrastructure/LocalWebServer.cs'
       - 'helpers/recovery_engine/telegram_*.py'
+      - 'helpers/recovery_engine/engine.py'
+      - 'src/Recovery/UI/ArchiveSearchPanel.cs'
+      - 'src/Recovery/UI/RecoveryHub.cs'
       - 'tests/Telegram*'
       - 'tests/CourtReportGeneratorTests.cs'
       - 'tests/SqliteCarverTests.cs'
@@ -60,6 +63,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Postbox evidence regressions failed' }
           python -B -W error::ResourceWarning tests/TelegramIosBackupInventoryTests.py
           if ($LASTEXITCODE -ne 0) { throw 'iOS backup inventory regressions failed' }
+          $env:__COMPAT_LAYER = 'RunAsInvoker'
+          ./tests/run_test.ps1 TelegramUiTests
       - name: Check dashboard evidence rendering without a browser
         shell: powershell
         run: |

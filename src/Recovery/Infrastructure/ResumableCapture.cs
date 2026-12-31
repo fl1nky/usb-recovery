@@ -29,6 +29,7 @@ namespace UsbRecovery
     public static class ResumableCapture
     {
         public const int ChunkBytes=4*1024*1024,SampleBytes=4096,MaximumSamples=16,MaximumRetrySectors=4096;
+        public const int RetryBlockBytes=64*1024,MaximumRetryBlocks=1024;
         public const int MaximumChunks=262144,MaximumRanges=32768;
         const long MaximumJournalBytes=128L*1024*1024;
         const int MaximumLineBytes=256*1024;
@@ -242,13 +243,90 @@ namespace UsbRecovery
         {
             var bytes=new byte[chunk.Length];output.Position=chunk.Offset;int at=0;while(at<bytes.Length){cancel.ThrowIfCancellationRequested();int n=output.Read(bytes,at,bytes.Length-at);if(n==0)throw Error("Рабочая копия обрезана.");at+=n;}return bytes;
         }
-        static void Commit(FileStream journal,Head head,Chunk chunk)
+        static byte[] PrepareCommit(Head head,Chunk chunk,out string digest)
         {
             if(head.Records>=MaximumChunks*2)throw Error("Достигнут предел журнала.");
-            string payload=Json().Serialize(chunk),digest=Hash(Utf8.GetBytes(head.LastHash+"\n"+payload));byte[] bytes=Utf8.GetBytes(Json().Serialize(new Envelope{Payload=payload,Previous=head.LastHash,Hash=digest})+"\n");
+            string payload=Json().Serialize(chunk);digest=Hash(Utf8.GetBytes(head.LastHash+"\n"+payload));byte[] bytes=Utf8.GetBytes(Json().Serialize(new Envelope{Payload=payload,Previous=head.LastHash,Hash=digest})+"\n");
             if(bytes.Length>MaximumLineBytes||head.JournalBytes>MaximumJournalBytes-bytes.Length)throw Error("Достигнут предел размера журнала.");
+            return bytes;
+        }
+        static void Commit(FileStream journal,Head head,Chunk chunk)
+        {
+            string digest;byte[] bytes=PrepareCommit(head,chunk,out digest);
             journal.Position=head.JournalBytes;journal.Write(bytes,0,bytes.Length);journal.Flush(true);head.JournalBytes+=bytes.Length;head.LastHash=digest;head.Records++;
             if(chunk.Kind=="copy")head.CompletedBytes+=chunk.Length;
+        }
+        // Give every range a first probe when the budget permits, then share
+        // remaining probes proportionally. When there are too many ranges,
+        // sample the ordered range positions across the *whole* image.
+        // Only O(number of journal ranges) memory; never expand sector lists.
+        static int[] RetryQuotas(IList<ResumableRange> ranges,Func<ResumableRange,long> units,int limit)
+        {
+            var quotas=new int[ranges.Count];long capacity=0;int active=0;
+            foreach(var range in ranges){long count=units(range);capacity+=count;if(count>0)active++;}
+            if(limit<=0||active==0)return quotas;
+            if(active>limit){
+                int ordinal=0,selected=0;
+                for(int i=0;i<ranges.Count&&selected<limit;i++)if(units(ranges[i])>0){
+                    if(ordinal==ProbeIndex(active,limit,selected)){quotas[i]=1;selected++;}
+                    ordinal++;
+                }
+                return quotas;
+            }
+            long total=capacity-active,apportioned=0,cumulative=0;int rest=(int)Math.Min(limit-active,total);
+            for(int i=0;i<ranges.Count;i++){
+                long count=units(ranges[i]);if(count==0)continue;
+                cumulative+=count-1;
+                long allocation=total==0?0:cumulative*rest/total;
+                quotas[i]=1+(int)(allocation-apportioned);apportioned=allocation;
+            }
+            return quotas;
+        }
+        static long ProbeIndex(long units,int quota,int index)
+        {
+            return quota==1?units/2:index*(units-1)/(quota-1);
+        }
+        static long RetryBlockCount(ResumableRange range,int sector)
+        {
+            // Single sectors are reserved for the sector-probe budget.
+            return range.Length/RetryBlockBytes+(range.Length%RetryBlockBytes>sector?1:0);
+        }
+        static List<ResumableRange> ExceptRecovered(ResumableRange range,IList<ResumableRange> recovered)
+        {
+            var missing=new List<ResumableRange>();long cursor=range.Offset,end=range.Offset+range.Length;
+            foreach(var row in recovered){
+                if(cursor<row.Offset)missing.Add(new ResumableRange{Offset=cursor,Length=row.Offset-cursor});
+                cursor=row.Offset+row.Length;
+            }
+            if(cursor<end)missing.Add(new ResumableRange{Offset=cursor,Length=end-cursor});
+            return missing;
+        }
+        static bool RetryRange(Stream source,ResumableRange gap,int sector,int coarse,int fine,byte[] buffer,int chunkOffset,
+            byte[] scratch,CancellationToken cancel,Func<bool> available,List<ResumableRange> missing)
+        {
+            bool changed=false;var recovered=new List<ResumableRange>();
+            for(int index=0;index<coarse;index++){
+                long at=gap.Offset+ProbeIndex(RetryBlockCount(gap,sector),coarse,index)*RetryBlockBytes;
+                int count=(int)Math.Min(RetryBlockBytes,gap.Offset+gap.Length-at);
+                if(Read(source,at,scratch,0,count,sector,cancel)){
+                    Buffer.BlockCopy(scratch,0,buffer,(int)(at-gap.Offset)+chunkOffset,count);
+                    recovered.Add(new ResumableRange{Offset=at,Length=count});changed=true;
+                }else Available(available);
+            }
+            var remaining=ExceptRecovered(gap,recovered);
+            var fineQuotas=RetryQuotas(remaining,x=>x.Length/sector,fine);
+            for(int i=0;i<remaining.Count;i++){
+                var span=remaining[i];recovered.Clear();
+                for(int index=0;index<fineQuotas[i];index++){
+                    long at=span.Offset+ProbeIndex(span.Length/sector,fineQuotas[i],index)*sector;
+                    if(Read(source,at,scratch,0,sector,sector,cancel)){
+                        Buffer.BlockCopy(scratch,0,buffer,(int)(at-gap.Offset)+chunkOffset,sector);
+                        recovered.Add(new ResumableRange{Offset=at,Length=sector});changed=true;
+                    }else Available(available);
+                }
+                missing.AddRange(ExceptRecovered(span,recovered));
+            }
+            return changed;
         }
         static void Map(string path,Head head,List<ResumableRange> gaps,CancellationToken cancel)
         {
@@ -318,16 +396,26 @@ namespace UsbRecovery
                         CheckCapturedSamples(head,chunk,buffer);Write(output,at,buffer);Commit(journal,head,chunk);chunks[at]=chunk;gaps=newGaps;Persist(checkpoint,map,head,gaps,cancel);if(progress!=null)progress(head.CompletedBytes,size);
                     }
                     if(tolerateErrors&&retryUnread&&gaps.Count>0){
-                        head.Status="retrying";Persist(checkpoint,map,head,gaps,cancel);int attempts=0;
-                        foreach(var old in chunks.Values.Where(x=>x.Missing.Count>0).ToList()){
-                            cancel.ThrowIfCancellationRequested();if(attempts>=MaximumRetrySectors)break;Available(immediateAvailable);byte[] buffer=Bytes(output,old,cancel);var missing=new List<ResumableRange>();bool changed=false;
-                            foreach(var gap in old.Missing)for(long at=gap.Offset;at<gap.Offset+gap.Length;at+=sector){
-                                cancel.ThrowIfCancellationRequested();if(attempts>=MaximumRetrySectors){missing.Add(new ResumableRange{Offset=at,Length=gap.Offset+gap.Length-at});break;}
-                                attempts++;var data=new byte[sector];if(Read(source,at,data,0,sector,sector,cancel)){Buffer.BlockCopy(data,0,buffer,(int)(at-old.Offset),sector);changed=true;}
-                                else{Available(available);missing.Add(new ResumableRange{Offset=at,Length=sector});}
+                        head.Status="retrying";Persist(checkpoint,map,head,gaps,cancel);
+                        var pendingChunks=chunks.Values.Where(x=>x.Missing.Count>0).ToList();
+                        var ranges=pendingChunks.SelectMany(x=>x.Missing).ToList();
+                        var coarse=RetryQuotas(ranges,x=>RetryBlockCount(x,sector),MaximumRetryBlocks);
+                        var fine=RetryQuotas(ranges,x=>x.Length/sector,MaximumRetrySectors);
+                        int ordinal=0;var scratch=new byte[RetryBlockBytes];
+                        foreach(var old in pendingChunks){
+                            cancel.ThrowIfCancellationRequested();
+                            if(!Enumerable.Range(ordinal,old.Missing.Count).Any(x=>coarse[x]>0||fine[x]>0)){ordinal+=old.Missing.Count;continue;}
+                            Available(immediateAvailable);byte[] buffer=Bytes(output,old,cancel);var missing=new List<ResumableRange>();bool changed=false;
+                            foreach(var gap in old.Missing){
+                                cancel.ThrowIfCancellationRequested();
+                                changed|=RetryRange(source,gap,sector,coarse[ordinal],fine[ordinal],buffer,(int)(gap.Offset-old.Offset),scratch,cancel,available,missing);
+                                ordinal++;
                             }
                             if(!changed)continue;
                             var next=new Chunk{Kind="repair",Offset=old.Offset,Length=old.Length,Sha256=Hash(buffer),Missing=Merge(missing)};var nextGaps=Merge(chunks.Values.Where(x=>x.Offset!=old.Offset).SelectMany(x=>x.Missing).Concat(next.Missing));
+                            // Never create a staged repair that cannot be replayed:
+                            // preflight its structure and journal space before writing.
+                            string prospectiveDigest;ValidateChunk(next,head);PrepareCommit(head,next,out prospectiveDigest);Available(immediateAvailable);cancel.ThrowIfCancellationRequested();
                             CheckCapturedSamples(head,next,buffer);using(var staged=new FileStream(patch,FileMode.CreateNew,FileAccess.Write,FileShare.None)){staged.Write(buffer,0,buffer.Length);staged.Flush(true);}
                             head.Pending=new Pending{OldSha256=old.Sha256,Next=next};SaveHeadCancellable(checkpoint,head,cancel);Write(output,old.Offset,buffer);Commit(journal,head,next);chunks[old.Offset]=next;gaps=nextGaps;head.Pending=null;Persist(checkpoint,map,head,gaps,cancel);File.Delete(patch);if(progress!=null)progress(size,size);
                         }

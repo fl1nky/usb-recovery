@@ -202,7 +202,7 @@ namespace UsbRecovery
         { return ExportFilesCore(root,destination,selected,cancel,false); }
         internal static string ExportFilesPreservingFolders(string root,string destination,IEnumerable<RecoveredItem> selected,CancellationToken cancel)
         { return ExportFilesCore(root,destination,selected,cancel,true); }
-        sealed class ExportLocation { public string Relative,Original,Status;public long? Volume; }
+        sealed class ExportLocation { public string Relative,Original,Status;public long? Volume;public string[] IdentityParts; }
         static string ShortHash(string value)
         {
             using(var hash=SHA256.Create())return BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(value??""))).Replace("-","").Substring(0,12).ToLowerInvariant();
@@ -216,40 +216,91 @@ namespace UsbRecovery
             if(name!=original&&name.Length+13<=maximum)name+="~"+ShortHash(original);
             return name;
         }
+        // The metadata namespace is case sensitive and uses original names.
+        // Length prefixes distinguish components without relying on separators
+        // that could occur in source names (such as an APFS backslash).
+        static void AppendIdentity(StringBuilder key,string value)
+        {
+            value=value??"";
+            key.Append(value.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(':').Append(value);
+        }
+        static string PathIdentity(IEnumerable<string> components)
+        {
+            var key=new StringBuilder();foreach(string value in components)AppendIdentity(key,value);return key.ToString();
+        }
+
         static IEnumerable<ExportLocation> ExportLocations(RecoveredItem item)
         {
-            var seen=new HashSet<string>(StringComparer.Ordinal);if(item.OriginalLocations!=null)foreach(var location in item.OriginalLocations){
+            var seen=new HashSet<string>(StringComparer.Ordinal);
+            if(item.OriginalLocations!=null)foreach(var location in item.OriginalLocations){
                 if(location==null||(location.Status!="verified_parent_chain"&&location.Status!="apfs_referenced_path"&&location.Status!="apfs_snapshot_path"&&location.Status!="apfs_checkpoint_path")||!location.VolumeOffset.HasValue||location.VolumeOffset.Value<0||String.IsNullOrEmpty(location.Path)||String.IsNullOrEmpty(location.Evidence)||String.IsNullOrEmpty(location.CandidatePath))continue;
                 // Metadata paths are virtual root paths. Windows drive, UNC and
                 // traversal forms must never become filesystem instructions.
                 string path=location.Path;string[] parts;
-                if(location.FileSystem=="APFS"&&location.Components!=null){parts=location.Components.ToArray();if(parts.Any(x=>x==null||x.IndexOf('/')>=0||x.IndexOf('\0')>=0))continue;path=String.Join("/",parts);}
+                if(location.FileSystem=="APFS"&&location.Components!=null){parts=location.Components.ToArray();if(parts.Any(x=>x==null||x.IndexOf('/')>=0||x.IndexOf('\0')>=0))continue;}
                 else{path=path.Replace('\\','/');if(path.StartsWith("//",StringComparison.Ordinal)||path.IndexOf(':')>=0||path.Length>32768)continue;parts=path.TrimStart('/').Split('/');}
                 if(parts.Length==0||parts.Length>256||parts.Any(x=>x.Length==0||x=="."||x==".."))continue;
-                string scope=location.FileSystem=="APFS"?"APFS-"+ExportComponent(location.VolumeId??"unknown",48)+"/"+ExportComponent(!String.IsNullOrEmpty(location.SnapshotId)?"Снимок-"+location.SnapshotId:!String.IsNullOrEmpty(location.CheckpointId)?"Состояние-"+location.CheckpointId:"Текущее состояние",48):"Том-"+location.VolumeOffset.Value.ToString("X16");string identity=scope+":"+location.VolumeOffset.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)+":"+path;if(!seen.Add(identity))continue;
-                yield return new ExportLocation{Relative=scope+"/"+String.Join("/",parts.Select((x,i)=>ExportComponent(x,i==parts.Length-1?100:64))),Original=location.Path,Status=location.Status,Volume=location.VolumeOffset};
+                string volumeOffset=location.VolumeOffset.Value.ToString("X16");
+                string scope;string[] logicalScope;
+                if(location.FileSystem=="APFS"){
+                    string volumeId=location.VolumeId??"unknown";
+                    string state=!String.IsNullOrEmpty(location.SnapshotId)?"Снимок-"+location.SnapshotId:!String.IsNullOrEmpty(location.CheckpointId)?"Состояние-"+location.CheckpointId:"Текущее состояние";
+                    scope="APFS-"+ExportComponent(volumeId,48)+"/"+ExportComponent(state,48);
+                    // Textual APFS identifiers can repeat across separate volume
+                    // origins; the source offset is part of their identity.
+                    logicalScope=new[]{"APFS@"+volumeOffset+":"+volumeId,state};
+                }else{scope="Том-"+volumeOffset;logicalScope=new[]{scope};}
+                string[] logical=logicalScope.Concat(parts).ToArray();
+                if(!seen.Add(PathIdentity(logical)))continue;
+                yield return new ExportLocation{Relative=scope+"/"+String.Join("/",parts.Select((x,i)=>ExportComponent(x,i==parts.Length-1?100:64))),IdentityParts=logical,Original=location.Path,Status=location.Status,Volume=location.VolumeOffset};
             }
             if(seen.Count==0)yield return new ExportLocation{Relative="Без подтверждённой папки/"+ExportComponent(item.Name,100),Status="unknown_or_unconfirmed"};
         }
-        static string UniqueExportPath(string output,string relative,RecoveredItem item,Dictionary<string,string> allocated,Dictionary<string,string> directories)
+
+        // Filesystem aliases and metadata identities are different namespaces.
+        // Repeated identical logical prefixes reuse their mapped directory.
+        // A single case-insensitive occupied set detects file/folder conflicts
+        // in either order, without scanning every directory for every file.
+        static string FreeExportName(string preferred,string suffix,HashSet<string> used,CancellationToken cancel,bool directory=false)
+        {
+            if(!used.Contains(preferred))return preferred;
+            string extension=directory?"":System.IO.Path.GetExtension(preferred);
+            string baseName=preferred.Substring(0,preferred.Length-extension.Length);int retry=1;
+            while(true){
+                cancel.ThrowIfCancellationRequested();
+                string candidate=baseName+suffix+(retry==1?"":"-"+retry.ToString(System.Globalization.CultureInfo.InvariantCulture))+extension;
+                if(!used.Contains(candidate))return candidate;
+                retry++;
+            }
+        }
+        static string UniqueExportPath(string output,ExportLocation location,RecoveredItem item,HashSet<string> used,Dictionary<string,string> directories,CancellationToken cancel)
         {
             // Keep space below the extended Windows path limit.
             // Temporary files use a separate short name in the output root.
             int limit=32000-output.Length;if(limit<52)throw new IOException("Выбери более короткий путь для экспорта.");
-            if(relative.Length>limit)relative="Длинные пути/"+ShortHash(relative)+"_"+ExportComponent(item.Name,Math.Min(100,limit-27));
-            var parts=relative.Split('/');string originalPrefix="",actualPrefix="";for(int i=0;i<parts.Length-1;i++){
-                originalPrefix+=(i==0?"":"/")+parts[i];string actual;if(!directories.TryGetValue(originalPrefix,out actual)){
-                    actual=actualPrefix+(i==0?"":"/")+parts[i];if(allocated.ContainsKey(actual))actual+="~папка-"+ShortHash(originalPrefix);directories.Add(originalPrefix,actual);
-                }actualPrefix=actual;
+            string relative=location.Relative;string[] logical=location.IdentityParts;
+            if(relative.Length>limit){relative="Длинные пути/"+ShortHash(relative)+"_"+ExportComponent(item.Name,Math.Min(100,limit-27));logical=null;}
+            var parts=relative.Split('/');if(logical==null)logical=parts;
+            if(logical.Length!=parts.Length)throw new IOException("Некорректная структура пути экспорта.");
+            var key=new StringBuilder();string actualPrefix="";
+            for(int i=0;i<parts.Length-1;i++){
+                cancel.ThrowIfCancellationRequested();
+                AppendIdentity(key,logical[i]);string originalPrefix=key.ToString(),actual;
+                if(!directories.TryGetValue(originalPrefix,out actual)){
+                    string preferred=actualPrefix+(i==0?"":"/")+parts[i];
+                    actual=used.Contains(preferred)?FreeExportName(preferred,"~папка-"+ShortHash(originalPrefix),used,cancel,true):preferred;
+                    used.Add(actual);directories.Add(originalPrefix,actual);
+                }
+                actualPrefix=actual;
             }
             relative=(actualPrefix.Length==0?"":actualPrefix+"/")+parts[parts.Length-1];
-            if(allocated.ContainsKey(relative)||directories.Values.Contains(relative,StringComparer.OrdinalIgnoreCase)){
-                string extension=System.IO.Path.GetExtension(relative),baseName=relative.Substring(0,relative.Length-extension.Length);int suffix=1;string candidate;
-                do{candidate=baseName+"~"+item.Sha256.Substring(0,12).ToLowerInvariant()+(suffix==1?"":"-"+suffix.ToString(System.Globalization.CultureInfo.InvariantCulture))+extension;suffix++;}while(allocated.ContainsKey(candidate)||directories.Values.Contains(candidate,StringComparer.OrdinalIgnoreCase));relative=candidate;
-            }
-            if(relative.Length+output.Length>32700)relative="Длинные пути/"+ShortHash(relative)+"_"+ShortHash(item.Sha256)+".bin";
-            if(allocated.ContainsKey(relative))throw new IOException("Конфликт имён экспорта. Выбери более короткий путь.");
-            allocated.Add(relative,item.Sha256);return relative;
+            relative=FreeExportName(relative,"~"+item.Sha256.Substring(0,12).ToLowerInvariant(),used,cancel);
+            // Aliasing may lengthen a path which originally fitted. Reserve the
+            // short fallback through this same occupied namespace, not directly.
+            if(relative.Length+output.Length>32700)
+                return UniqueExportPath(output,new ExportLocation{Relative="Длинные пути/"+ShortHash(relative)+"_"+ShortHash(item.Sha256)+".bin"},item,used,directories,cancel);
+            if(!used.Add(relative))throw new IOException("Конфликт имён экспорта. Выбери более короткий путь.");
+            return relative;
         }
         static void CopyExportFile(string source,string target,string temporary,RecoveredItem item,CancellationToken cancel)
         {
@@ -271,14 +322,14 @@ namespace UsbRecovery
         }
         static string ExportFilesCore(string root,string destination,IEnumerable<RecoveredItem> selected,CancellationToken cancel,bool preserveFolders)
         {
-            cancel.ThrowIfCancellationRequested();string output=System.IO.Path.Combine(destination,"Recovered-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,8));Directory.CreateDirectory(output);var records=new List<object>();string status="incomplete";var allocated=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);var directories=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);int selectedCount=0;
+            cancel.ThrowIfCancellationRequested();string output=System.IO.Path.Combine(destination,"Recovered-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N").Substring(0,8));Directory.CreateDirectory(output);var records=new List<object>();string status="incomplete";var used=new HashSet<string>(StringComparer.OrdinalIgnoreCase);var directories=new Dictionary<string,string>(StringComparer.Ordinal);int selectedCount=0;
             try {
                 foreach(var item in selected) {
                     selectedCount++;
                     cancel.ThrowIfCancellationRequested();string source=SafeFile(root,item.Path),name=ExportComponent(item.Name,120);
                     var locations=preserveFolders?ExportLocations(item):new[]{new ExportLocation{Relative=(records.Count+1).ToString("D6")+"_"+name,Status="flat_export"}};
                     foreach(var location in locations){
-                    cancel.ThrowIfCancellationRequested();string relative=UniqueExportPath(output,location.Relative,item,allocated,directories),target=SafeFile(output,relative),partial=SafeFile(output,".export-"+Guid.NewGuid().ToString("N")+".partial");Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target));SafeFile(output,relative);
+                    cancel.ThrowIfCancellationRequested();string relative=UniqueExportPath(output,location,item,used,directories,cancel),target=SafeFile(output,relative),partial=SafeFile(output,".export-"+Guid.NewGuid().ToString("N")+".partial");Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target));SafeFile(output,relative);
                     CopyExportFile(source,target,partial,item,cancel);
                     records.Add(new{file=relative.Replace('\\','/'),source=item.Path,sha256=item.Sha256,otherCopies=item.Copies,quality=item.Quality,qualityLabel=item.QualityLabel,integrityDetail=item.IntegrityDetail,sourceOffset=item.SourceOffset,sourceRanges=item.SourceRanges,sourceRangeAlternatives=item.SourceRangeAlternatives,sourceMapGroups=item.SourceMapGroups,sourceMapGroupsLimited=item.SourceMapGroupsLimited,sourceMapGroupsOmitted=item.SourceMapGroupsOmitted,sourceCandidate=item.SourceCandidatePath,unreadBytes=item.UnreadBytes,originalPath=item.OriginalPath,pathStatus=item.OriginalPathStatus,pathEvidence=item.OriginalPathEvidence,originalLocations=item.OriginalLocations,exportedOriginalPath=location.Original,exportedPathStatus=location.Status,exportedVolumeOffset=location.Volume});
                     }

@@ -50,6 +50,15 @@ public static class TelegramUiTests
                 Assert(Convert.ToString(grid.Rows[0].Cells["date"].Value) == "13.10.2026 10:00", "canonical date readable without changing offset");
                 Assert(status.Text.Contains("tdata") && status.Text.Contains("не извлекается"), "warnings survive keyword results");
                 Assert(Field<TextBox>(panel, "provenance").Text.Contains("synthetic-export.json"), "message provenance visible");
+                string originalArchive=Field<TextBox>(panel,"archive").Text,originalBody=Field<TextBox>(panel,"body").Text;
+                panel.SetInventoryBusy(true,"Локальная проверка состава. Не чтение истории.");
+                Assert(panel.IsBusy&&!analyze.Enabled&&!search.Enabled&&stop.Enabled,"inventory blocks concurrent jobs and supports cancel");
+                Assert(grid.Rows.Count==1&&Field<TextBox>(panel,"archive").Text==originalArchive,"inventory preserves open archive while running");
+                stop.PerformClick();Assert(cancelled==2,"shared stop cancels inventory job");
+                string inventory=TelegramAnalysisService.InventoryIosBackup(archive,CancellationToken.None);
+                panel.SetInventoryBusy(false,inventory);Application.DoEvents();
+                Assert(status.Text.Contains("Читаемых заголовков баз: 1")&&status.Text.Contains("наличие сообщений не проверялось"),"actual inventory helper response is only a presence status");
+                Assert(!panel.IsBusy&&analyze.Enabled&&search.Enabled&&grid.Rows.Count==1&&Field<TextBox>(panel,"archive").Text==originalArchive&&Field<TextBox>(panel,"body").Text==originalBody&&query.Text=="рецепт","inventory completion preserves query, archive and existing results");
                 using (var image = new Bitmap(form.Width, form.Height)) { form.DrawToBitmap(image, new Rectangle(Point.Empty, image.Size)); image.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "TelegramUi-preview.png"), ImageFormat.Png); }
                 query.Text = "ничего"; search.PerformClick(); Wait(panel);
                 Assert(grid.Rows.Count == 0 && status.Text.Contains("tdata"), "empty keyword results keep analysis warnings");

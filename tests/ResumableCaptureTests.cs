@@ -19,8 +19,9 @@ public static class ResumableCaptureTests
     {
         public readonly List<ReadTrace> Reads=new List<ReadTrace>();
         public Func<long,int,bool> Fault,Zero;public Action<long,int> BeforeRead;public bool Misaligned;public int Writes;
+        public Func<long,int,int> ShortCount;
         public TestSource(byte[] b):base(b,false){}
-        public override int Read(byte[] b,int p,int n){Reads.Add(new ReadTrace{Offset=Position,Count=n});if(BeforeRead!=null)BeforeRead(Position,n);if(Fault!=null&&Fault(Position,n))throw new IOException("synthetic unreadable area");if(Zero!=null&&Zero(Position,n))return 0;if(Misaligned&&n>4096)return base.Read(b,p,257);return base.Read(b,p,n);}
+        public override int Read(byte[] b,int p,int n){Reads.Add(new ReadTrace{Offset=Position,Count=n});if(BeforeRead!=null)BeforeRead(Position,n);if(Fault!=null&&Fault(Position,n))throw new IOException("synthetic unreadable area");if(Zero!=null&&Zero(Position,n))return 0;if(Misaligned&&n>4096)return base.Read(b,p,257);return base.Read(b,p,ShortCount==null?n:ShortCount(Position,n));}
         public override void Write(byte[] b,int p,int n){Writes++;throw new Exception("Source write forbidden");}
     }
     sealed class Run
@@ -82,6 +83,57 @@ public static class ResumableCaptureTests
         run=new Run("probe-read-error");using(var input=new TestSource(data){Fault=(p,n)=>n==4096}){var result=Copy(input,run,rescue:true,retry:false);Check(result.Sha256==Hash(data),"rescue may acquire while sample probes fail");}using(var input=new TestSource(data))Check(Copy(input,run,true).Sha256==Hash(data),"successful bulk copy derives previously unreadable sample fingerprints");
         run=new Run("all-samples-unreadable");var sampleOffsets=Enumerable.Range(0,16).Select(i=>(long)(data.Length-4096)*i/15/4096*4096).Distinct().ToArray();using(var input=new TestSource(data){Fault=(p,n)=>sampleOffsets.Any(at=>Overlap(p,n,at,4096))})Copy(input,run,rescue:true,retry:false);using(var input=new TestSource(data)){bool failed=false;try{Copy(input,run,true);}catch(IOException){failed=true;}Check(failed,"zero retained readable fingerprints cannot authorize resume");}
         run=new Run("change-during-capture");byte[] changed=(byte[])data.Clone();bool changedOnce=false;using(var input=new TestSource(changed){BeforeRead=(p,n)=>{if(n==ResumableCapture.ChunkBytes&&!changedOnce){changedOnce=true;changed[0]^=1;}}}){bool failed=false;try{Copy(input,run);}catch(IOException){failed=true;}Check(failed&&new FileInfo(run.Partial).Length==0,"sampled source mutation during acquisition prevents publishing mixed chunk");}
+    }
+    static void FairBoundedRetry()
+    {
+        const int block=64*1024,chunk=ResumableCapture.ChunkBytes;long late=chunk+block;
+        var run=new Run("early-permanent-late-transient");int retryStart=-1;
+        using(var input=new TestSource(data)){
+            input.Fault=(p,n)=>Overlap(p,n,0,chunk)||(retryStart<0&&Overlap(p,n,late,block));
+            var result=Copy(input,run,rescue:true,progress:(done,total)=>{if(done==total&&retryStart<0)retryStart=input.Reads.Count;});
+            byte[] expected=(byte[])data.Clone();Array.Clear(expected,0,chunk);
+            var retry=input.Reads.Skip(retryStart).ToArray();
+            Console.WriteLine("DEV fairness retry calls={0}; sector={1}; block={2}; unread={3}; sha256={4}",
+                retry.Length,retry.Count(x=>x.Count==512),retry.Count(x=>x.Count>512),result.UnreadBytes,result.Sha256);
+            Check(result.Sha256==Hash(expected)&&Hash(run.Partial)==Hash(expected),"permanent early gap cannot starve the later readable gap");
+            Check(result.UnreadBytes==chunk&&result.Ranges.Count==1&&result.Ranges[0].Offset==0&&result.Ranges[0].Length==chunk,"late recovered data removed from error map exactly");
+            Check(retry.All(x=>x.Offset>=0&&x.Offset+x.Count<=chunk||x.Offset>=late&&x.Offset+x.Count<=late+block),"retry reads only journal missing ranges");
+            Check(retry.Count(x=>x.Count==512)<=ResumableCapture.MaximumRetrySectors&&retry.Count(x=>x.Count>512)<=1024&&retry.Any(x=>x.Offset==late&&x.Count==block),"bounded fair block and sector probe stages");
+            Check(input.Writes==0,"fair retry never writes source");
+        }
+        var verified=ResumableCapture.VerifyCompletedImage(run.Head,run.Partial,CancellationToken.None);
+        Check(verified.UnreadBytes==chunk&&verified.Ranges.Count==1&&verified.Sha256==Hash(run.Partial),"fair repair journal replays exactly");
+        using(var input=new TestSource(data)) {
+            var result=Copy(input,run,true,true);
+            Check(result.UnreadBytes==0&&result.Sha256==Hash(data)&&Hash(run.Partial)==Hash(data),"previously permanent ranges can be filled from the same verified source");
+            Check(input.Reads.All(x=>x.Count<=4096||x.Offset+x.Count<=chunk),"resume avoids reading already captured body except identity samples");
+        }
+        run=new Run("two-readable-gaps");retryStart=-1;
+        using(var input=new TestSource(data)){
+            input.Fault=(p,n)=>retryStart<0&&(Overlap(p,n,block,block)||Overlap(p,n,chunk+block,block));
+            var result=Copy(input,run,rescue:true,progress:(done,total)=>{if(done==total&&retryStart<0)retryStart=input.Reads.Count;});
+            var retry=input.Reads.Skip(retryStart).ToArray();
+            Console.WriteLine("DEV coarse-only retry calls={0}, bytes={1}, unread={2}, sha256={3}",retry.Length,retry.Sum(x=>x.Count),result.UnreadBytes,result.Sha256);
+            Check(result.UnreadBytes==0&&result.Sha256==Hash(data),"transient gaps recover exact bytes");
+            Check(retry.Length==2&&retry.All(x=>x.Count==block),"two recovered 64 KiB gaps take two source probes, not 256 sector probes");
+        }
+        run=new Run("partial-error-buffer");retryStart=-1;int damaged=block+512;
+        using(var input=new TestSource(data)){
+            input.Fault=(p,n)=>retryStart<0?Overlap(p,n,block,block):Overlap(p,n,damaged,512)&&!(p==block&&n==block);
+            input.ShortCount=(p,n)=>retryStart>=0&&p==block&&n==block?512:n;
+            var result=Copy(input,run,rescue:true,progress:(done,total)=>{if(done==total&&retryStart<0)retryStart=input.Reads.Count;});
+            byte[] expected=(byte[])data.Clone();Array.Clear(expected,damaged,512);
+            Check(result.UnreadBytes==512&&result.Ranges.Single().Offset==damaged&&result.Sha256==Hash(expected),"failed partially read coarse probe cannot leak scratch bytes");
+        }
+        run=new Run("cancel-coarse");retryStart=-1;using(var input=new TestSource(data))using(var token=new CancellationTokenSource()){
+            input.Fault=(p,n)=>retryStart<0&&Overlap(p,n,block,block);
+            input.BeforeRead=(p,n)=>{if(retryStart>=0&&p==block&&n==block)token.Cancel();};
+            bool cancelled=false;
+            try{Copy(input,run,rescue:true,progress:(done,total)=>{if(done==total&&retryStart<0)retryStart=input.Reads.Count;},token:token.Token);}
+            catch(OperationCanceledException){cancelled=true;}
+            Check(cancelled&&ResumableCapture.Inspect(run.Head).Status=="cancelled","cancellation during coarse repair cannot publish a success");
+        }
+        using(var input=new TestSource(data))Check(Copy(input,run,true,true).Sha256==Hash(data),"interrupted coarse repair resumes to exact original");
     }
     static object PrivateLoad(string file){return typeof(ResumableCapture).GetMethod("Load",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{file});}
     static void Set(object value,string field,object dataValue){value.GetType().GetField(field).SetValue(value,dataValue);}
@@ -281,7 +333,7 @@ public static class ResumableCaptureTests
                 return 3;
             }
             string project=Path.GetFullPath(args.Length>0?args[0]:Directory.GetCurrentDirectory());root=Path.Combine(project,".build","resume-capture-tests-"+DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ"));Directory.CreateDirectory(root);data=new byte[ResumableCapture.ChunkBytes*2+512];new Random(3301).NextBytes(data);string original=Hash(data);
-            ExactAndResume();Rejections();ReadErrors();PendingRepair(false,false);PendingRepair(true,false);PendingRepair(false,true);SmallGeometry();CompletedVerification();AtomicReaders();CaptureAtomicCancellation();CaptureAtomicFailure();IncompleteAtomicReaderPreservesOriginalError();KilledCaptureProcess();OutputWriteFailure();Check(Hash(data)==original,"all synthetic source bytes remain unchanged");
+            ExactAndResume();Rejections();ReadErrors();FairBoundedRetry();PendingRepair(false,false);PendingRepair(true,false);PendingRepair(false,true);SmallGeometry();CompletedVerification();AtomicReaders();CaptureAtomicCancellation();CaptureAtomicFailure();IncompleteAtomicReaderPreservesOriginalError();KilledCaptureProcess();OutputWriteFailure();Check(Hash(data)==original,"all synthetic source bytes remain unchanged");
             string summary="PASS ResumableCapture: "+checks+" checks; exact/rescue resume, output hashes and journal/source identity,16x4KiB sampled source checks (not arbitrary-write detection), good-first late bounded retry, bad ranges, transactional torn repair, cancellation/disconnect/EOF/alignment, tamper/path/hardlink rejection, owned worker kill, OS output range-lock, bounded atomic reader retries/cancellation and unchanged durable data; synthetic regular files/streams only. Results: "+root;
             Console.WriteLine(summary);File.WriteAllText(Path.Combine(project,"tests","ResumableCaptureTests.result.txt"),summary,Encoding.UTF8);return 0;
         }catch(Exception ex){

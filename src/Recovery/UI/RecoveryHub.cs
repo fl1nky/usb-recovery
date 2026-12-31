@@ -88,6 +88,7 @@ namespace UsbRecovery
             frame.Controls.Add(sidebar, 0, 0); frame.Controls.Add(workspace, 1, 0); Controls.Add(frame);
             archive.Dock = logical.Dock = DockStyle.Fill; workspace.Controls.Add(logical); workspace.Controls.Add(archive);workspace.Controls.Add(storage);storage.Visible=false; logical.Visible = false;
             archive.AnalyzeRequested += delegate { AnalyzeTelegram(); };
+            archive.IosBackupInventoryRequested += InventoryIosBackup;
             archive.AnalysisCancelRequested += delegate { if (telegramAnalysis != null) telegramAnalysis.Cancel(); };
             logical.ArchiveCreated += path => {
                 if (archive.IsBusy) { MessageBox.Show(this, "Дождись завершения текущего поиска."); return; }
@@ -179,6 +180,20 @@ namespace UsbRecovery
             } catch (OperationCanceledException) { archive.ShowAnalysisError("Анализ остановлен. Исходные файлы не изменены."); }
             catch { archive.ShowAnalysisError("Не удалось завершить анализ. Проверь место на диске и доступ к локальным папкам."); }
             finally { foreach(var key in secrets.Keys.ToArray())secrets[key]="";secrets.Clear();telegramAnalysis.Dispose(); telegramAnalysis = null; }
+        }
+        async void InventoryIosBackup(string source)
+        {
+            if(archive.IsBusy || telegramAnalysis!=null)return;
+            telegramAnalysis=new CancellationTokenSource();var token=telegramAnalysis.Token;
+            archive.SetInventoryBusy(true,"Локальная проверка состава. Не чтение истории.");
+            try{
+                string summary=await Task.Run(()=>TelegramAnalysisService.InventoryIosBackup(source,token));
+                archive.SetInventoryBusy(false,summary);
+            }catch(OperationCanceledException){
+                archive.SetInventoryBusy(false,"Проверка состава остановлена. Переписка не читалась.");
+            }catch{
+                archive.SetInventoryBusy(false,"Не удалось проверить состав. Нужна доступная неподвижная локальная копия. Переписка не читалась.");
+            }finally{telegramAnalysis.Dispose();telegramAnalysis=null;}
         }
         void PostAnalysis(string message) { if (!IsDisposed && IsHandleCreated) BeginInvoke(new Action(() => { if (telegramAnalysis != null) archive.SetAnalysisBusy(true, message); })); }
     }
