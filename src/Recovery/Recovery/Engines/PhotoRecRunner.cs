@@ -122,7 +122,7 @@ namespace UsbRecovery
                                 if (progress != null && clock.ElapsedMilliseconds >= nextCount)
                                 {
                                     long startCount = clock.ElapsedMilliseconds;
-                                    progress(CountCandidates(directory, cancel));
+                                    progress(CountCandidates(directory, cancel, false).Saved);
                                     long elapsed = clock.ElapsedMilliseconds - startCount;
                                     nextCount = clock.ElapsedMilliseconds + Math.Max(1000, 10 * elapsed);
                                 }
@@ -146,27 +146,54 @@ namespace UsbRecovery
             }
         }
 
-        static int CountCandidates(string directory, CancellationToken cancel)
+        struct CandidateCounts
         {
-            int count = 0;
+            public int Saved, SupportingTotal;
+        }
+
+        static bool Digit(char c) { return c >= '0' && c <= '9'; }
+
+        // TestDisk 7.2 src/photorec.c:468-483, 684-693, 717-720, 853-869.
+        // Only nonempty files from normal recovery increment
+        // the summary. filegen.c preserves the sector stem on metadata renames.
+        // Match native shape, not an arbitrary regular file left in the folder.
+        static bool NativeBodyName(string name)
+        {
+            if (name.Length < 8 || (name[0] != 'f' && name[0] != 'F')) return false;
+            int i = 1;
+            while (i < name.Length && Digit(name[i])) i++;
+            return i >= 8 && (i == name.Length || name[i] == '.' || name[i] == '_');
+        }
+
+        static bool NativeOutputDirectory(string name)
+        {
+            if (!name.StartsWith("files.", StringComparison.OrdinalIgnoreCase) || name.Length < 7 ||
+                name[6] < '1' || name[6] > '9') return false;
+            for (int i = 7; i < name.Length; i++)
+                if (!Digit(name[i])) return false;
+            return true;
+        }
+
+        static CandidateCounts CountCandidates(string directory, CancellationToken cancel, bool verifyBodies)
+        {
+            var counts = new CandidateCounts();
             foreach (var root in new DirectoryInfo(directory).EnumerateDirectories("files.*"))
             {
                 if ((root.Attributes & FileAttributes.ReparsePoint) != 0)
                     throw new IOException("Недопустимое перенаправление результатов PhotoRec.");
-                count = checked(count + CountDirectory(root, cancel, 0));
+                CountDirectory(root, cancel, 0, verifyBodies && NativeOutputDirectory(root.Name), ref counts);
             }
-            return count;
+            return counts;
         }
 
         // PhotoRec writes ordinary directories. Never descend into a junction or
         // count a link as recovered evidence. Enumerate depth first without
         // retaining an unbounded list of candidate paths.
-        static int CountDirectory(DirectoryInfo directory, CancellationToken cancel, int depth)
+        static void CountDirectory(DirectoryInfo directory, CancellationToken cancel, int depth, bool verifyBodies, ref CandidateCounts counts)
         {
             cancel.ThrowIfCancellationRequested();
             if (depth > 64 || (directory.Attributes & FileAttributes.ReparsePoint) != 0)
                 throw new IOException("Недопустимое перенаправление или вложенность результатов PhotoRec.");
-            int count = 0;
             foreach (var entry in directory.EnumerateFileSystemInfos())
             {
                 cancel.ThrowIfCancellationRequested();
@@ -174,12 +201,15 @@ namespace UsbRecovery
                 if ((attributes & FileAttributes.ReparsePoint) != 0)
                     throw new IOException("Результат PhotoRec является ссылкой, а не сохранённым файлом.");
                 var child = entry as DirectoryInfo;
-                if (child != null) count = checked(count + CountDirectory(child, cancel, depth + 1));
+                if (child != null) CountDirectory(child, cancel, depth + 1, false, ref counts);
                 else if (!entry.Name.Equals("report.xml", StringComparison.OrdinalIgnoreCase) &&
                     !entry.Name.EndsWith(".partial", StringComparison.OrdinalIgnoreCase))
-                    count = checked(count + 1);
+                {
+                    counts.Saved = checked(counts.Saved + 1);
+                    if (verifyBodies && NativeBodyName(entry.Name) && ((FileInfo)entry).Length > 0)
+                        counts.SupportingTotal = checked(counts.SupportingTotal + 1);
+                }
             }
-            return count;
         }
 
         static readonly Regex Pass = new Regex(@"^Pass [0-9]+ \(blocksize=[0-9]+\) STATUS_[A-Z0-9_]+$");
@@ -262,13 +292,13 @@ namespace UsbRecovery
             }
             if (!summarized || last != "PhotoRec exited normally.")
                 throw new IOException("Полное завершение поиска не подтверждено журналом PhotoRec.");
-            int present = CountCandidates(directory, cancel);
-            // The upstream total counts successfully recovered files; thumbnails
-            // and kept broken files can make the actual output count larger.
-            // A smaller output inventory, however, cannot support completion.
-            if ((uint)present < declared)
-                throw new IOException("В папке PhotoRec меньше сохранённых файлов, чем подтверждено журналом. Полный поиск не подтверждён; имеющиеся файлы сохранены.");
-            return present;
+            var present = CountCandidates(directory, cancel, true);
+            // Keep auxiliary candidates for display, but b (broken), t (embedded
+            // JPEG thumbnail), empty and unrelated files cannot stand in for
+            // missing native f output. This is a count check, not content proof.
+            if ((uint)present.SupportingTotal < declared)
+                throw new IOException("В папке PhotoRec меньше непустых основных файлов с именами PhotoRec, чем указано в журнале. Полный поиск не подтверждён; все имеющиеся файлы сохранены.");
+            return present.Saved;
         }
     }
 }

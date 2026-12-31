@@ -1,6 +1,6 @@
 # USB Recovery — roadmap to a competitive recovery engine
 
-Status: 2026-12-29, active development. This is a staged engineering and measurement plan, not a claim that the current application is better than every recovery product.
+Status: 2026-12-31, active development. This is a staged engineering and measurement plan, not a claim that the current application is better than every recovery product.
 
 ## Goal and scope
 
@@ -33,10 +33,10 @@ For competitive comparison, freeze at least one development corpus, one hidden/h
 | P2 | Critical | Apply proven scanner to real recovery | Migrate ExtraPhotoSearch JPEG/PNG header candidate scan, retain existing validation, order, checkpoint and budgets; compare full stage exact outputs including short read/cancel | Implemented opt-in production header discovery; sparse/dense parity and resume |
 | P3 | High | Optimize dominant decode/reconstruction paths | Profile actual helper and pipeline; reduce redundant scan/index/read amplification; Rust prototypes for entropy/marker iteration where profile shows time, independent oracle and ambiguity handling | Rust complete-baseline interval verifier opt-in; JPEG phase 4.22x on one paired synthetic case; lazy marker indexing implemented. Progressive and other media pending |
 | P4 | Critical | Memory and fault isolation | Buffer reuse in SQLite/mapped file publisher; bounded queues, stage-specific quotas, no repeated large page allocations; cancellation and 20-cycle memory/handle/temp retention tests | SQLite, mapped publisher and PNG CRC allocations reduced; global repeated stress pending |
-| P5 | High | Recovery quality across filesystems and media | Fragmented/sparse/deleted FAT/exFAT/NTFS, metadata loss, RAID/APFS/ext*/ReFS, ZIP, JPEG/PNG/HEIC/video/audio; extend independent exact-hash corpus, isolate validation, mark unsupported; regression on previous cases | Ongoing; staged JPEG controls |
-| P6 | High | Genuine resume and recovery pipeline | Preserve exact cursor/pass/active candidate at safe commit points. Native PhotoRec remains incomplete; implement versioned active-parser reconstruction and prove no loss/duplicate on process interruption. Compare full normal vs resumed export | Pending true cursor; PhotoRec process lifetime and same-output race fixed |
-| P7 | High | Professional interface | Responsive app layout, clear source/destination and warning, preview/table/filter, resilient long text, progress through runs with honest unknowns, keyboard/HiDPI and large result virtualization; off-screen tests, approved screenshot validation | Responsive main view tested; real OS DPI and other views pending |
-| P8 | High | Competitive benchmark and release | Identical versioned corpus with independent scoring, reproducible resource and failure-injection tests; CI, license/source checks, offline portable and authorized physical media testing; publish evidence and honest comparison | Pending; old demo evidence limited |
+| P5 | High | Recovery quality across filesystems and media | Fragmented/sparse/deleted FAT/exFAT/NTFS, metadata loss, RAID/APFS/ext*/ReFS, ZIP, JPEG/PNG/HEIC/video/audio; extend independent exact-hash corpus, isolate validation, mark unsupported; regression on previous cases | Ongoing; staged JPEG controls, offline NIST CFReDS adapter and independent scorer; actual originals unavailable |
+| P6 | High | Genuine resume and recovery pipeline | Preserve exact cursor/pass/active candidate at safe commit points. Native PhotoRec remains incomplete; implement versioned active-parser reconstruction and prove no loss/duplicate on process interruption. Compare full normal vs resumed export | Pending true cursor; PhotoRec completion, historic stage reuse, process lifetime and same-output race hardened |
+| P7 | High | Professional interface | Responsive app layout, clear source/destination and warning, preview/table/filter, resilient long text, progress through runs with honest unknowns, keyboard/HiDPI and large result virtualization; off-screen tests, approved screenshot validation | Responsive main view and low-allocation selection tested; real OS DPI and other views pending |
+| P8 | High | Competitive benchmark and release | Identical versioned corpus with independent scoring, reproducible resource and failure-injection tests; CI, license/source checks, offline portable and authorized physical media testing; publish evidence and honest comparison | Offline paired JPEG harness and synthetic controls added; real CFReDS inputs unavailable (HTTP 403); matched competitor exports pending |
 
 ## Backlog ranked by measured bottleneck, not language
 
@@ -45,7 +45,8 @@ For competitive comparison, freeze at least one development corpus, one hidden/h
 - SQLite/free pages: cumulative managed allocations reduced from 2,243,920 to 78,696 bytes on fixed synthetic case. Extend measurements to retained memory and large case before claiming global leak resolution.
 - Mapped-file publisher: test buffer reuse across fragmented/sparse ranges and crash/continuation, verify logical zero fill, exact hashes and durable boundaries.
 - PhotoRec: after process exit, bound descendant pipe-drain wait without false success; deeper native in-flight continuation is a separate larger change.
-- Performance of UI result rendering, catalogs and export queues should be profiled with generated tens of thousands of records; use virtualization and a fixed queue if measured.
+- Results selection: single-checkbox counter allocation reduced to zero after filter capture in a 10,000-path isolated control. Profile actual large-catalog rendering, export queues and hidden-preview work separately.
+- JPEG benchmark: obtain independently authenticated CFReDS inputs and compare equivalent exact/partial results. The generated 4 KiB gap control exposes a nonmatching structural export; improve on separate development fixtures before validating on held-back data.
 
 ## Work rules
 

@@ -45,7 +45,7 @@ public static class PhotoRecOutputIsolationTests
             if (!File.Exists("release")) return 1;
         }
         Directory.CreateDirectory("files.1");
-        File.WriteAllText(PathIn("files.1", "result.txt"), "retained owned candidate");
+        File.WriteAllText(PathIn("files.1", "f0000001.txt"), "retained owned candidate");
         File.WriteAllText("photorec.log", ValidLog);
         return 0;
     }
@@ -85,7 +85,7 @@ public static class PhotoRecOutputIsolationTests
     }
     static void AssertSuccess(string runtime, string output)
     {
-        Check(File.ReadAllText(PathIn(output, "files.1/result.txt")) == "retained owned candidate", "Candidate incorrectly changed");
+        Check(File.ReadAllText(PathIn(output, "files.1/f0000001.txt")) == "retained owned candidate", "Candidate incorrectly changed");
         Check(File.ReadAllText(PathIn(output, "photorec.log")) == ValidLog, "Log incorrectly changed");
         Check(File.ReadAllBytes(PathIn(runtime, "synthetic.dd")).SequenceEqual(Image()), "Source changed");
     }

@@ -384,31 +384,24 @@ namespace UsbRecovery
                             currentKey = method.Key;
                             currentTitle = method.Name;
                             resumingCheckpoint = false;
-                            if (Elevation.RequiredFor(method.Key) && !Elevation.IsElevated)
-                            {
-                                string explanation = Elevation.Explain(method.Key);
-                                session.TryFail(method.Key, "skipped_requires_admin", explanation);
-                                warnings = true;
-                                skippedForPrivileges++;
-                                observe("incomplete", 0, 0, -1);
-                                stages.Add(new { method = method.Name, status = "skipped_requires_admin", reason = explanation });
-                                progress(method.Name + ": " + explanation);
-                                continue;
-                            }
                             observe("running", 0, 0, -1);
                             var prior = session.Completed(method.Key);
                             if (prior != null)
                             {
                                 try
                                 {
-                                    RecoveryStageCompletion.RequireComplete(directory, method.Key);
+                                    // Old builds counted auxiliary files as if they could
+                                    // support a native successful total. Matching historic
+                                    // hashes prove identity, not that the old verdict was valid.
+                                    if (method.Key == "photorec") PhotoRecRunner.VerifyCompletion(directory, cancel);
+                                    else RecoveryStageCompletion.RequireComplete(directory, method.Key);
                                 }
                                 catch (IOException error)
                                 {
                                     session.Fail(method.Key, "incomplete", error.Message);
                                     warnings = true;
                                     prior = null;
-                                    progress(method.Name + ": прежний проход был ограничен. Сохранённые файлы останутся в истории попыток, метод выполнится повторно.");
+                                    progress(method.Name + ": прежний проход не подтверждён. Файлы сохранены; при повторном запуске метода они перейдут в историю попыток.");
                                 }
                             }
 
@@ -435,6 +428,23 @@ namespace UsbRecovery
                                 continue;
                             }
 
+                            // Rechecking saved files needs no native process. The
+                            // existing privilege gate still guards every actual launch.
+                            if (Elevation.RequiredFor(method.Key) && !Elevation.IsElevated)
+                            {
+                                string explanation = Elevation.Explain(method.Key);
+                                // "skipped_requires_admin" belongs in scan-stages.json,
+                                // not the session's durable stage-status enum. Do not
+                                // replace a previously recorded validation failure.
+                                if (session.State.Stages.Any(s => s.Key == method.Key && s.Status == "running"))
+                                    session.TryFail(method.Key, "incomplete", explanation);
+                                warnings = true;
+                                skippedForPrivileges++;
+                                observe("incomplete", 0, 0, -1);
+                                stages.Add(new { method = method.Name, status = "skipped_requires_admin", reason = explanation });
+                                progress(method.Name + ": " + explanation);
+                                continue;
+                            }
                             bool continueMethod = session.MethodCheckpoint(method.Key) != null;
                             session.Begin(method.Key, continueMethod);
                             resumingCheckpoint = continueMethod;

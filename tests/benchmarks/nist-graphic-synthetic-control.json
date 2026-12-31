@@ -1,0 +1,718 @@
+{
+  "note": "Generated controls only, not authentic NIST, no stage timing or external-device claims. Raw report digest identifies the local run.",
+  "reports": [
+    {
+      "corpus_kind": "generated-smoke-not-NIST",
+      "manifest_sha256": "d44636bbf77b0b4ebdfd4f9d8adbea5a0a583240a982864f2f7adbd0fcfea20d",
+      "pillow": "11.3.0",
+      "pins": {
+        "baseline": {
+          "commit": "90b259499968b2d6f737d35041e56acbf8dfc3b1",
+          "source_files": 218,
+          "source_manifest_sha256": "e26c120a818ea3a47ef3f948e3087984a7147e6fe69be846586e9b033abb05ed"
+        },
+        "candidate": {
+          "commit": "e9e1cc7f4765994a9980955fae6de30ca4edd213",
+          "source_files": 220,
+          "source_manifest_sha256": "7a237757c38735e213d09f1571d98b510475e57ea299a3804d635962510eb3f9"
+        }
+      },
+      "python": "3.14.0",
+      "schema": 1,
+      "scope": "Two raw-photo default stages, native opt-ins off. No packaging, UI, PhotoRec, or device comparison. Whole-length structural exports (including ambiguous) are candidates, not authenticated originals. Precision is target-scoped.",
+      "local_report_sha256": "3636d26a7a13dc980a858894c6c25f202dd35ab42d2551767c9efc5e7442d872",
+      "case_results": [
+        {
+          "id": "S0",
+          "window_sha256": "a0a564bc6b957452c343a5199f534cab7012944540c23d34645005a276447eea",
+          "window_bytes": 3072,
+          "expected": [
+            {
+              "id": "owned.jpg",
+              "original_sha256": "1d499ea67ec758f84eb98bb5c94750ac3c9fa384bee00b7b3e3b65a369a5a6aa",
+              "original_size": 2314,
+              "sha256": "1d499ea67ec758f84eb98bb5c94750ac3c9fa384bee00b7b3e3b65a369a5a6aa",
+              "size": 2314,
+              "state": "complete"
+            }
+          ],
+          "baseline": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 1,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 1,
+              "expected_partial": 0,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 1,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 0,
+              "missing_partial": 0,
+              "off_target_complete": 0,
+              "outputs": [
+                {
+                  "category": "matched_complete",
+                  "export": "complete",
+                  "matched_id": "owned.jpg",
+                  "path": "contiguous-0000.jpg",
+                  "sha256": "1d499ea67ec758f84eb98bb5c94750ac3c9fa384bee00b7b3e3b65a369a5a6aa",
+                  "size": 2314
+                }
+              ],
+              "partial_exports": 0,
+              "partial_recall": null,
+              "precision": 1.0,
+              "recall": 1.0,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 0,
+              "unexpected_partial": 0,
+              "unmatched_ids": []
+            },
+            "status": "scored"
+          },
+          "candidate": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 1,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 1,
+              "expected_partial": 0,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 1,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 0,
+              "missing_partial": 0,
+              "off_target_complete": 0,
+              "outputs": [
+                {
+                  "category": "matched_complete",
+                  "export": "complete",
+                  "matched_id": "owned.jpg",
+                  "path": "contiguous-0000.jpg",
+                  "sha256": "1d499ea67ec758f84eb98bb5c94750ac3c9fa384bee00b7b3e3b65a369a5a6aa",
+                  "size": 2314
+                }
+              ],
+              "partial_exports": 0,
+              "partial_recall": null,
+              "precision": 1.0,
+              "recall": 1.0,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 0,
+              "unexpected_partial": 0,
+              "unmatched_ids": []
+            },
+            "status": "scored"
+          }
+        },
+        {
+          "id": "S1",
+          "window_sha256": "666156f8d2361beb657d72c211edd4a44232b1858945a60402396b1ad21db8a2",
+          "window_bytes": 1536,
+          "expected": [
+            {
+              "id": "owned.jpg",
+              "original_sha256": "1d499ea67ec758f84eb98bb5c94750ac3c9fa384bee00b7b3e3b65a369a5a6aa",
+              "original_size": 2314,
+              "sha256": "18d13c5837ef1a365714d23a42b458a1f4d1d835fa5d209d349a39bf56d8a2f9",
+              "size": 1024,
+              "state": "partial"
+            }
+          ],
+          "baseline": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 0,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 0,
+              "expected_partial": 1,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 0,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 0,
+              "missing_partial": 1,
+              "off_target_complete": 0,
+              "outputs": [],
+              "partial_exports": 0,
+              "partial_recall": 0.0,
+              "precision": null,
+              "recall": null,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 0,
+              "unexpected_partial": 0,
+              "unmatched_ids": [
+                "owned.jpg"
+              ]
+            },
+            "status": "scored"
+          },
+          "candidate": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 0,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 0,
+              "expected_partial": 1,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 0,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 0,
+              "missing_partial": 1,
+              "off_target_complete": 0,
+              "outputs": [],
+              "partial_exports": 0,
+              "partial_recall": 0.0,
+              "precision": null,
+              "recall": null,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 0,
+              "unexpected_partial": 0,
+              "unmatched_ids": [
+                "owned.jpg"
+              ]
+            },
+            "status": "scored"
+          }
+        },
+        {
+          "id": "S2",
+          "window_sha256": "338e4fd0ade0cdc53b40bb0ec471afbf0b89b593b659fe6087c05aec257f8159",
+          "window_bytes": 7168,
+          "expected": [
+            {
+              "id": "owned.jpg",
+              "original_sha256": "35cbc2b00d50a71879a50d13c291fdd550fddb741c2b215424c7e0699c802720",
+              "original_size": 2356,
+              "sha256": "35cbc2b00d50a71879a50d13c291fdd550fddb741c2b215424c7e0699c802720",
+              "size": 2356,
+              "state": "complete"
+            }
+          ],
+          "baseline": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 1,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 1,
+              "expected_partial": 0,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 0,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 1,
+              "missing_partial": 0,
+              "off_target_complete": 1,
+              "outputs": [
+                {
+                  "category": "unexpected_complete",
+                  "export": "complete",
+                  "matched_id": null,
+                  "path": "contiguous-0000.jpg",
+                  "sha256": "2065fb5a6d0fe4f3b45738aa69801c0b80e568d3e9f9b800341c9a3fdfedf27b",
+                  "size": 6452
+                }
+              ],
+              "partial_exports": 0,
+              "partial_recall": null,
+              "precision": 0.0,
+              "recall": 0.0,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 1,
+              "unexpected_partial": 0,
+              "unmatched_ids": [
+                "owned.jpg"
+              ]
+            },
+            "status": "scored"
+          },
+          "candidate": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 1,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 1,
+              "expected_partial": 0,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 0,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 1,
+              "missing_partial": 0,
+              "off_target_complete": 1,
+              "outputs": [
+                {
+                  "category": "unexpected_complete",
+                  "export": "complete",
+                  "matched_id": null,
+                  "path": "contiguous-0000.jpg",
+                  "sha256": "2065fb5a6d0fe4f3b45738aa69801c0b80e568d3e9f9b800341c9a3fdfedf27b",
+                  "size": 6452
+                }
+              ],
+              "partial_exports": 0,
+              "partial_recall": null,
+              "precision": 0.0,
+              "recall": 0.0,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 1,
+              "unexpected_partial": 0,
+              "unmatched_ids": [
+                "owned.jpg"
+              ]
+            },
+            "status": "scored"
+          }
+        }
+      ]
+    },
+    {
+      "corpus_kind": "adapter-synthetic-control-not-NIST",
+      "manifest_sha256": "c5b272720f7cf9d4e9395dabc4d268839eab7027593ae87f8b0b529ca7969fec",
+      "pillow": "11.3.0",
+      "pins": {
+        "baseline": {
+          "commit": "90b259499968b2d6f737d35041e56acbf8dfc3b1",
+          "source_files": 218,
+          "source_manifest_sha256": "e26c120a818ea3a47ef3f948e3087984a7147e6fe69be846586e9b033abb05ed"
+        },
+        "candidate": {
+          "commit": "e9e1cc7f4765994a9980955fae6de30ca4edd213",
+          "source_files": 220,
+          "source_manifest_sha256": "7a237757c38735e213d09f1571d98b510475e57ea299a3804d635962510eb3f9"
+        }
+      },
+      "python": "3.14.0",
+      "schema": 1,
+      "scope": "Two raw-photo default stages, native opt-ins off. No packaging, UI, PhotoRec, or device comparison. Whole-length structural exports (including ambiguous) are candidates, not authenticated originals. Precision is target-scoped.",
+      "local_report_sha256": "3054ff8440c29e84291d51d8b21d00daf42207b5b582d11c7f7ac116dca65f56",
+      "case_results": [
+        {
+          "id": "L0",
+          "window_sha256": "7afd6711789c8842d2ec4c5d162cb457df8baece26a6ea2183e3e21dc4150afc",
+          "window_bytes": 11264,
+          "expected": [
+            {
+              "id": "control-outer.jpg",
+              "original_sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+              "original_size": 2799,
+              "sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+              "size": 2799,
+              "state": "complete"
+            }
+          ],
+          "baseline": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 1,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 1,
+              "expected_partial": 0,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 1,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 0,
+              "missing_partial": 0,
+              "off_target_complete": 0,
+              "outputs": [
+                {
+                  "category": "matched_complete",
+                  "export": "complete",
+                  "matched_id": "control-outer.jpg",
+                  "path": "contiguous-0000.jpg",
+                  "sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+                  "size": 2799
+                }
+              ],
+              "partial_exports": 0,
+              "partial_recall": null,
+              "precision": 1.0,
+              "recall": 1.0,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 0,
+              "unexpected_partial": 0,
+              "unmatched_ids": []
+            },
+            "status": "scored"
+          },
+          "candidate": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 1,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 1,
+              "expected_partial": 0,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 1,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 0,
+              "missing_partial": 0,
+              "off_target_complete": 0,
+              "outputs": [
+                {
+                  "category": "matched_complete",
+                  "export": "complete",
+                  "matched_id": "control-outer.jpg",
+                  "path": "contiguous-0000.jpg",
+                  "sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+                  "size": 2799
+                }
+              ],
+              "partial_exports": 0,
+              "partial_recall": null,
+              "precision": 1.0,
+              "recall": 1.0,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 0,
+              "unexpected_partial": 0,
+              "unmatched_ids": []
+            },
+            "status": "scored"
+          }
+        },
+        {
+          "id": "L2",
+          "window_sha256": "1c0c42b09dec07a9f9bdcd7c4895d69407d5efd2d08a5dc39efe724a79853d25",
+          "window_bytes": 11264,
+          "expected": [
+            {
+              "id": "control-outer.jpg",
+              "original_sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+              "original_size": 2799,
+              "sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+              "size": 2799,
+              "state": "complete"
+            }
+          ],
+          "baseline": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 2,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 1,
+              "expected_partial": 0,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 1,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 0,
+              "missing_partial": 0,
+              "off_target_complete": 1,
+              "outputs": [
+                {
+                  "category": "unexpected_complete",
+                  "export": "complete",
+                  "matched_id": null,
+                  "path": "contiguous-0000.jpg",
+                  "sha256": "b8db6b053645047e0fb2b127ef7a0c31951f32b85f1f798b1c3ec0a306e0828b",
+                  "size": 2287
+                },
+                {
+                  "category": "matched_complete",
+                  "export": "complete",
+                  "matched_id": "control-outer.jpg",
+                  "path": "fragmented-0000.jpg",
+                  "sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+                  "size": 2799
+                }
+              ],
+              "partial_exports": 0,
+              "partial_recall": null,
+              "precision": 0.5,
+              "recall": 1.0,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 1,
+              "unexpected_partial": 0,
+              "unmatched_ids": []
+            },
+            "status": "scored"
+          },
+          "candidate": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 2,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 1,
+              "expected_partial": 0,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 1,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 0,
+              "missing_partial": 0,
+              "off_target_complete": 1,
+              "outputs": [
+                {
+                  "category": "unexpected_complete",
+                  "export": "complete",
+                  "matched_id": null,
+                  "path": "contiguous-0000.jpg",
+                  "sha256": "b8db6b053645047e0fb2b127ef7a0c31951f32b85f1f798b1c3ec0a306e0828b",
+                  "size": 2287
+                },
+                {
+                  "category": "matched_complete",
+                  "export": "complete",
+                  "matched_id": "control-outer.jpg",
+                  "path": "fragmented-0000.jpg",
+                  "sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+                  "size": 2799
+                }
+              ],
+              "partial_exports": 0,
+              "partial_recall": null,
+              "precision": 0.5,
+              "recall": 1.0,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 1,
+              "unexpected_partial": 0,
+              "unmatched_ids": []
+            },
+            "status": "scored"
+          }
+        },
+        {
+          "id": "L3",
+          "window_sha256": "9fb4afece085bb8d092b7fb11ecb6b8bc648b47683abe3b5ff683c81a976d37b",
+          "window_bytes": 9216,
+          "expected": [
+            {
+              "id": "control-outer.jpg",
+              "original_sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+              "original_size": 2799,
+              "sha256": "385c1d7f22673e1578eac8ea421abda55b65b3a7cd02eb687bf78ff3988dd5e7",
+              "size": 1024,
+              "state": "partial"
+            }
+          ],
+          "baseline": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 0,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 0,
+              "expected_partial": 1,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 0,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 0,
+              "missing_partial": 1,
+              "off_target_complete": 0,
+              "outputs": [],
+              "partial_exports": 0,
+              "partial_recall": 0.0,
+              "precision": null,
+              "recall": null,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 0,
+              "unexpected_partial": 0,
+              "unmatched_ids": [
+                "control-outer.jpg"
+              ]
+            },
+            "status": "scored"
+          },
+          "candidate": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 0,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 0,
+              "expected_partial": 1,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 0,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 0,
+              "missing_partial": 1,
+              "off_target_complete": 0,
+              "outputs": [],
+              "partial_exports": 0,
+              "partial_recall": 0.0,
+              "precision": null,
+              "recall": null,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 0,
+              "unexpected_partial": 0,
+              "unmatched_ids": [
+                "control-outer.jpg"
+              ]
+            },
+            "status": "scored"
+          }
+        },
+        {
+          "id": "L4",
+          "window_sha256": "ceee88de8c29f033cd3af3bc47f65480927ff4aaaf499b086663ffcbe2ada3af",
+          "window_bytes": 11776,
+          "expected": [
+            {
+              "id": "control-outer.jpg",
+              "original_sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+              "original_size": 2799,
+              "sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+              "size": 2799,
+              "state": "complete"
+            },
+            {
+              "id": "control-inner.jpg",
+              "original_sha256": "0185fdad4e34b47e6a0c338281c9cf6d7ced940f4768ee66e17857e8327668e6",
+              "original_size": 491,
+              "sha256": "0185fdad4e34b47e6a0c338281c9cf6d7ced940f4768ee66e17857e8327668e6",
+              "size": 491,
+              "state": "complete"
+            }
+          ],
+          "baseline": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 2,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 2,
+              "expected_partial": 0,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 2,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 0,
+              "missing_partial": 0,
+              "off_target_complete": 0,
+              "outputs": [
+                {
+                  "category": "matched_complete",
+                  "export": "complete",
+                  "matched_id": "control-inner.jpg",
+                  "path": "contiguous-0000.jpg",
+                  "sha256": "0185fdad4e34b47e6a0c338281c9cf6d7ced940f4768ee66e17857e8327668e6",
+                  "size": 491
+                },
+                {
+                  "category": "matched_complete",
+                  "export": "complete",
+                  "matched_id": "control-outer.jpg",
+                  "path": "fragmented-0000.jpg",
+                  "sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+                  "size": 2799
+                }
+              ],
+              "partial_exports": 0,
+              "partial_recall": null,
+              "precision": 1.0,
+              "recall": 1.0,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 0,
+              "unexpected_partial": 0,
+              "unmatched_ids": []
+            },
+            "status": "scored"
+          },
+          "candidate": {
+            "score": {
+              "absent_original_as_partial": 0,
+              "complete_exports": 2,
+              "duplicate_complete": 0,
+              "duplicate_partial": 0,
+              "expected_complete": 2,
+              "expected_partial": 0,
+              "expected_unrecoverable": 0,
+              "false_complete": 0,
+              "known_absent_original": 0,
+              "matched_complete": 2,
+              "matched_partial": 0,
+              "mislabelled_complete_as_partial": 0,
+              "mislabelled_partial_as_complete": 0,
+              "missing_complete": 0,
+              "missing_partial": 0,
+              "off_target_complete": 0,
+              "outputs": [
+                {
+                  "category": "matched_complete",
+                  "export": "complete",
+                  "matched_id": "control-inner.jpg",
+                  "path": "contiguous-0000.jpg",
+                  "sha256": "0185fdad4e34b47e6a0c338281c9cf6d7ced940f4768ee66e17857e8327668e6",
+                  "size": 491
+                },
+                {
+                  "category": "matched_complete",
+                  "export": "complete",
+                  "matched_id": "control-outer.jpg",
+                  "path": "fragmented-0000.jpg",
+                  "sha256": "b98c4c1dea61f68c559477379355c8ae29006611bd913eebb2e0d31a6a06e4ff",
+                  "size": 2799
+                }
+              ],
+              "partial_exports": 0,
+              "partial_recall": null,
+              "precision": 1.0,
+              "recall": 1.0,
+              "scope": "Exact (size, SHA-256) multiset for these targets only; matched bytes do not prove physical origin. Unexpected exports may be valid non-target files. A partial counts only when correctly declared and exactly equal to the oracle.",
+              "unexpected_complete": 0,
+              "unexpected_partial": 0,
+              "unmatched_ids": []
+            },
+            "status": "scored"
+          }
+        }
+      ]
+    }
+  ]
+}

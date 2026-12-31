@@ -57,6 +57,12 @@ namespace UsbRecovery
             return Read(root, CancellationToken.None);
         }
 
+        static bool RetainsRejectedPhotoRecInventory(SessionStage stage)
+        {
+            return stage.Key == "photorec" && stage.Status == "incomplete" &&
+                (stage.ArtifactIndex != null || stage.Artifacts.Count != 0);
+        }
+
         public static RecoverySessionState Read(string root, CancellationToken cancel)
         {
             cancel.ThrowIfCancellationRequested();
@@ -96,6 +102,11 @@ namespace UsbRecovery
                 foreach (var stage in state.Stages)
                 {
                     cancel.ThrowIfCancellationRequested();
+                    // Older non-admin retries could persist this report-only
+                    // status for an existing stage. Normalize in memory; Open
+                    // writes the eligible manifest only after the usual checks.
+                    if (stage != null && stage.Key == "photorec" && stage.Status == "skipped_requires_admin")
+                        stage.Status = "incomplete";
                     if (stage == null || !Keys.Contains(stage.Key) || !seen.Add(stage.Key) || stage.Artifacts == null || stage.Artifacts.Count > RecoveryArtifactInventory.LegacyInlineArtifacts || stage.Candidates < 0 || !new[]
                     {
                         "running",
@@ -106,7 +117,7 @@ namespace UsbRecovery
                         throw new IOException("Некорректные этапы сохранённой сессии.");
                     if (stage.ArtifactIndex != null)
                     {
-                        if (stage.Status != "complete" || stage.Artifacts.Count != 0)
+                        if ((stage.Status != "complete" && !RetainsRejectedPhotoRecInventory(stage)) || stage.Artifacts.Count != 0)
                             throw new IOException("Некорректный список результатов завершённого этапа.");
                         stage.Artifacts = RecoveryArtifactInventory.Read(root, stage.Key, stage.ArtifactIndex, cancel);
                     }
@@ -205,7 +216,9 @@ namespace UsbRecovery
             foreach (string key in Keys)
                 if (!state.Stages.Any(s => s.Key == key) && Paths(root, key).Any())
                     throw new IOException("В папке появились результаты незаписанного этапа. Создай новый поиск, чтобы не смешивать данные.");
-            foreach (var stage in state.Stages.Where(x => x.Status == "complete"))
+            // Demotion preserves the old artifact hashes and index, until Begin
+            // durably starts a separate attempt and archives the prior output.
+            foreach (var stage in state.Stages.Where(x => x.Status == "complete" || RetainsRejectedPhotoRecInventory(x)))
             {
                 var names = new HashSet<string>(stage.Artifacts.Select(x => x.Path), StringComparer.OrdinalIgnoreCase);
                 var actual = session.Files(stage.Key).Select(x => x.Substring(session.root.TrimEnd('\\').Length + 1).Replace('\\', '/')).ToArray();

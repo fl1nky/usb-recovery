@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — 29 December 2026
+## Unreleased — 31 December 2026
 
 ### Recovery and performance
 - Added an experimental native C11 signature scanner with runtime SSSE3 detection, a scalar fallback and a bounded paged ABI. On two repeatable warm-cache synthetic streaming cases, it measured 1.86× and 2.65× faster than the preceding managed scanner (2.54× and 3.03× faster than the corrected managed scanner). This is not a full recovery benchmark; the accelerator remains opt-in.
@@ -32,3 +32,10 @@
 - Reduce shared range-publication allocations by 74% across 20 synthetic cycles, with exact restored bytes and stable post-collection managed samples; this is not a global memory-leak warranty.
 - Bind PhotoRec completion more strictly to observed output and make the results preview/list layout switchable without losing selection or export marks.
 - Added independent FAT16 exact-recovery controls and focused regression coverage. See [Wave 4 measurements and limitations](docs/development/wave4-recovery-validation.md). No full competitor comparison or release is claimed.
+
+
+### Independent verification and recovery safety
+- Add an offline NIST CFReDS JPEG window adapter, independent SHA-256 scorer and paired benchmark. Seven generated controls report equal exact/partial results for both pinned revisions, exposing a structural gap candidate without claiming a public-corpus or competitor win.
+- Remove repeated catalog-wide allocations on single-file selection changes (67 MB to zero for the isolated count computation over 100 toggles on 10,000 rows).
+- Harden PhotoRec completion against auxiliary-only results and revalidate saved successful stages before reuse, retaining prior artifacts and the actual-launch privilege gate.
+- See [Wave 5 measurements and limits](docs/development/wave5-recovery-validation.md); external CFReDS inputs, whole-device competition and genuine native cursor resume remain pending.

@@ -34,7 +34,7 @@ public static class PhotoRecLifecycleTests
     {
         string mode = new DirectoryInfo(Environment.CurrentDirectory).Name;
         Directory.CreateDirectory("files.1");
-        File.WriteAllText(Path.Combine("files.1", "sample.txt"), "retained bytes");
+        File.WriteAllText(Path.Combine("files.1", "f0000001.txt"), "retained bytes");
         if (mode == "normal")
         {
             string block = new string('x', 8192);
@@ -118,7 +118,7 @@ public static class PhotoRecLifecycleTests
                     "Cancellation lost or partial native session changed");
         }
         if (mode != "normal") AssertChildStopped(output);
-        Check(File.ReadAllText(Path.Combine(output, "files.1", "sample.txt")) == "retained bytes", "Candidate was changed");
+        Check(File.ReadAllText(Path.Combine(output, "files.1", "f0000001.txt")) == "retained bytes", "Candidate was changed");
         using (var lease = new FileStream(image, FileMode.Open, FileAccess.Read, FileShare.None))
         using (var snapshot = new MemoryStream())
         {
