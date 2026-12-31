@@ -237,7 +237,15 @@ namespace UsbRecovery
         }
         static bool Subset(IEnumerable<ResumableRange> small,IList<ResumableRange> big)
         {
-            foreach(var range in small)if(!big.Any(x=>range.Offset>=x.Offset&&range.Offset+range.Length<=x.Offset+x.Length))return false;return true;
+            // Both maps passed ValidateChunk: ordered, non-overlapping ranges
+            // inside a single aligned chunk. Use a monotone cursor, not a
+            // quadratic scan of the old map for every remaining interval.
+            int previous=0;
+            foreach(var range in small){
+                while(previous<big.Count&&big[previous].Offset+big[previous].Length<=range.Offset)previous++;
+                if(previous==big.Count||range.Offset<big[previous].Offset||range.Offset+range.Length>big[previous].Offset+big[previous].Length)return false;
+            }
+            return true;
         }
         static byte[] Bytes(FileStream output,Chunk chunk,CancellationToken cancel)
         {
@@ -334,6 +342,55 @@ namespace UsbRecovery
         }
         static void Persist(string checkpoint,string map,Head head,List<ResumableRange> gaps,CancellationToken cancel=default(CancellationToken)){SaveHeadCancellable(checkpoint,head,cancel);Map(map,head,gaps,cancel);}
         static void Write(FileStream output,long offset,byte[] bytes){output.Position=offset;output.Write(bytes,0,bytes.Length);output.Flush(true);}
+        // All remaining gaps were validated to be a subset of the previous
+        // sorted map. This difference is the exact set of source bytes newly
+        // acquired by the interrupted transaction; captured and still-missing
+        // bytes are deliberately not reread here.
+        static IEnumerable<ResumableRange> RepairedRanges(IList<ResumableRange> before,IList<ResumableRange> after)
+        {
+            int index=0;
+            foreach(var range in before){
+                long at=range.Offset,end=range.Offset+range.Length;
+                while(index<after.Count&&after[index].Offset<end){
+                    var missing=after[index++];
+                    if(at<missing.Offset)yield return new ResumableRange{Offset=at,Length=missing.Offset-at};
+                    at=missing.Offset+missing.Length;
+                }
+                if(at<end)yield return new ResumableRange{Offset=at,Length=end-at};
+            }
+        }
+        static void CompareRepairedBytes(byte[] actual,int length,byte[] expected,int offset)
+        {
+            for(int index=0;index<length;index++)
+                if(actual[index]!=expected[offset+index])throw Error("Источник изменился при повторном чтении.");
+        }
+        static void VerifyRepairedRanges(Stream source,Chunk old,Chunk next,byte[] bytes,int sector,
+            CancellationToken cancel,Func<bool> available)
+        {
+            var scratch=new byte[RetryBlockBytes];
+            foreach(var range in RepairedRanges(old.Missing,next.Missing))
+                for(long at=range.Offset;at<range.Offset+range.Length;){
+                    cancel.ThrowIfCancellationRequested();
+                    int count=(int)Math.Min(RetryBlockBytes,range.Offset+range.Length-at);
+                    if(Read(source,at,scratch,0,count,sector,cancel))
+                        CompareRepairedBytes(scratch,count,bytes,(int)(at-old.Offset));
+                    else{
+                        Available(available);
+                        if(count==sector)throw Error("Новый фрагмент повторного чтения больше не доступен.");
+                        // A coarse I/O error (even following a short, aligned
+                        // read) cannot authorize any bytes. Re-read the entire
+                        // group sector by sector as in the previous protocol.
+                        for(int within=0;within<count;within+=sector){
+                            if(!Read(source,at+within,scratch,0,sector,sector,cancel)){
+                                Available(available);throw Error("Новый фрагмент повторного чтения больше не доступен.");
+                            }
+                            CompareRepairedBytes(scratch,sector,bytes,(int)(at-old.Offset)+within);
+                        }
+                    }
+                    at+=count;
+                }
+            cancel.ThrowIfCancellationRequested();
+        }
         static void RestorePending(Stream source,FileStream output,FileStream journal,Head head,SortedDictionary<long,Chunk> chunks,string patch,string checkpoint,string map,CancellationToken cancel,Func<bool> available)
         {
             var pending=head.Pending;if(pending==null)return;Chunk old;ValidateChunk(pending.Next,head);
@@ -341,14 +398,20 @@ namespace UsbRecovery
             byte[] bytes=File.ReadAllBytes(patch);if(Hash(bytes)!=pending.Next.Sha256)throw Error("Временный блок повторного чтения изменён.");
             byte[] original=(byte[])bytes.Clone();foreach(var gap in old.Missing)Array.Clear(original,(int)(gap.Offset-old.Offset),(int)gap.Length);
             if(Hash(original)!=old.Sha256)throw Error("Временный блок изменяет уже подтверждённые данные.");
+            // Still-unknown bytes must remain explicit zero placeholders.
+            // Clearing all old gap bytes for the old hash is not sufficient
+            // proof of this separate invariant.
+            foreach(var gap in pending.Next.Missing){
+                cancel.ThrowIfCancellationRequested();
+                for(int at=(int)(gap.Offset-old.Offset),end=at+(int)gap.Length;at<end;at++)
+                    if(bytes[at]!=0)throw Error("Временный блок подменяет непрочитанные байты ненулевыми данными.");
+            }
             // Verify newly repaired source bytes before committing a pending
             // transaction left by an interrupted process.
-            foreach(var gap in old.Missing)for(long at=gap.Offset;at<gap.Offset+gap.Length;at+=head.SectorSize){
-                cancel.ThrowIfCancellationRequested();if(pending.Next.Missing.Any(x=>at>=x.Offset&&at<x.Offset+x.Length))continue;var sector=new byte[head.SectorSize];
-                if(!Read(source,at,sector,0,sector.Length,head.SectorSize,cancel)){Available(available);throw Error("Новый фрагмент повторного чтения больше не доступен.");}
-                for(int i=0;i<sector.Length;i++)if(sector[i]!=bytes[(int)(at-old.Offset)+i])throw Error("Источник изменился при повторном чтении.");
-            }
-            CheckCapturedSamples(head,pending.Next,bytes);Write(output,old.Offset,bytes);Commit(journal,head,pending.Next);chunks[old.Offset]=pending.Next;head.Pending=null;Persist(checkpoint,map,head,Merge(chunks.Values.SelectMany(x=>x.Missing)),cancel);File.Delete(patch);
+            VerifyRepairedRanges(source,old,pending.Next,bytes,head.SectorSize,cancel,available);
+            string prospectiveDigest;PrepareCommit(head,pending.Next,out prospectiveDigest);
+            var nextGaps=Merge(chunks.Values.Where(x=>x.Offset!=old.Offset).SelectMany(x=>x.Missing).Concat(pending.Next.Missing));
+            CheckCapturedSamples(head,pending.Next,bytes);cancel.ThrowIfCancellationRequested();Write(output,old.Offset,bytes);Commit(journal,head,pending.Next);chunks[old.Offset]=pending.Next;head.Pending=null;Persist(checkpoint,map,head,nextGaps,cancel);File.Delete(patch);
         }
         public static ResumableCaptureResult Copy(Stream source,string partial,long size,int sector,string identity,string checkpoint,string map,CancellationToken cancel,Action<long,long> progress,Func<bool> available,bool resume=false,bool tolerateErrors=false,bool retryUnread=true)
         {

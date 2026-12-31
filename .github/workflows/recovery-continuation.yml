@@ -8,6 +8,7 @@ on:
       - 'src/Recovery/Forensics/Bitcoin*.cs'
       - 'src/Recovery/Infrastructure/RecoveryCore.cs'
       - 'src/Recovery/Infrastructure/ResumableCapture.cs'
+      - 'src/Recovery/Storage/HfsPlusScout.cs'
       - 'helpers/recovery_engine/resumable_copy.py'
       - 'helpers/recovery_engine/recovery_io.py'
       - 'scripts/**'
@@ -63,6 +64,7 @@ jobs:
               }
               ./tests/run_test.ps1 DocumentMediaPreviewTests -TestArguments @('--raster-reuse')
               ./tests/run_test.ps1 SourceRecoveryTests
+              ./tests/run_test.ps1 HfsPlusScoutTests
               ./tests/run_test.ps1 FolderNamespaceExportTests
               ./tests/run_test.ps1 ResumableCaptureTests
               ./tests/ResumableCaptureWave7HoldoutTests.ps1
@@ -77,6 +79,8 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw 'Telegram copy budget regression failed' }
               python -B tests/GraphifySnapshotTests.py
               if ($LASTEXITCODE -ne 0) { throw 'Graphify snapshot boundaries failed' }
+              python -B tests/GraphifyVisualTests.py
+              if ($LASTEXITCODE -ne 0) { throw 'Graphify visual boundaries failed' }
               python tests/ResumableCopyTests.py
               if ($LASTEXITCODE -ne 0) { throw 'Copy regressions failed' }
               python tests/ForensicImageTests.py

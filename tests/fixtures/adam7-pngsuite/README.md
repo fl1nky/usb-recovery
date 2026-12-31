@@ -1,0 +1,5 @@
+# Interlaced PNG controls (PngSuite)
+
+These nine PNG files are unchanged members of PngSuite. Copyright © Willem van Schaik (1999, 2011, 2012). The explicit image license in the [upstream README](https://github.com/pnggroup/libpng/blob/f5e92d76973a7a53f517579bc95d61483bf108c0/contrib/pngsuite/README) permits use, copying, modification and distribution for any purpose without a fee. The license of the surrounding library is not used as a substitute for the image license.
+
+Source: official [libpng v1.6.44 / contrib/pngsuite](https://github.com/pnggroup/libpng/tree/f5e92d76973a7a53f517579bc95d61483bf108c0/contrib/pngsuite), tag commit `f5e92d76973a7a53f517579bc95d61483bf108c0`. These are **all** nine `ibasn*.png` files in this directory (10,400 bytes total). They are format-conformance images, not independent disk layouts or real-camera samples. The synthetic placements are created separately by our tests. Each file's size and Git blob ID were checked against this immutable upstream directory when fetched; SHA-256 pins are in [the offline test](../../PngAdam7RecoveryTests.py). The tests do not fetch or execute upstream code.

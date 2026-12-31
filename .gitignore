@@ -150,3 +150,9 @@
 # Rust build caches are never committed.
 /src/Recovery.Native/rust-signature-scan/target/
 /src/Recovery.Native/rust-jpeg-entropy/target/
+
+# Public, sub-5-KiB PNG originals; keep any other generated data ignored.
+!/tests/fixtures/adam7-pngsuite/
+/tests/fixtures/adam7-pngsuite/*
+!/tests/fixtures/adam7-pngsuite/ibasn*.png
+!/tests/fixtures/adam7-pngsuite/README.md

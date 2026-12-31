@@ -278,12 +278,38 @@ def latest(base: Path):
     return work
 
 
+def html_export(base: Path, work: Path, full: bool):
+    from graphify_visual import render_map, restrict_upstream
+    out = safe_dir(work, "graphify-out", create=False)
+    graph = json.loads(read_regular(out / "graph.json", MAX_GRAPH))
+    if full:
+        count = len(graph["nodes"])
+        # The pinned renderer uses a remote CDN in its small-graph mode.
+        # Only the large Canvas variant is eligible for a full offline export.
+        if not 5000 < count <= 20000:
+            raise RuntimeError("Full offline Canvas export requires 5001–20000 nodes; use html without --full for the community map.")
+        offline(base, work, "export", "html", "--node-limit", str(count))
+        html = restrict_upstream(read_regular(out / "graph.html", MAX_GRAPH).decode("utf-8"))
+        name = "graph-full-offline.html"
+    else:
+        html = render_map(graph, head())
+        name = "graph-map.html"
+    target = out / name
+    temp = out / ("html-" + uuid.uuid4().hex[:8] + ".tmp")
+    with temp.open("xb") as f:
+        f.write(html.encode("utf-8"))
+    temp.replace(target)
+    print(f"Offline HTML ready: {target} ({target.stat().st_size} bytes)")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("install")
     commands.add_parser("build")
     commands.add_parser("status")
+    html = commands.add_parser("html")
+    html.add_argument("--full", action="store_true", help="Use verified upstream large Canvas renderer instead of community overview.")
     query = commands.add_parser("query")
     query.add_argument("question")
     path = commands.add_parser("path")
@@ -298,7 +324,9 @@ def main():
         build(base)
     else:
         cwd = latest(base)
-        if args.command == "query":
+        if args.command == "html":
+            html_export(base, cwd, args.full)
+        elif args.command == "query":
             offline(base, cwd, "query", args.question)
         elif args.command == "path":
             offline(base, cwd, "path", args.source, args.target)

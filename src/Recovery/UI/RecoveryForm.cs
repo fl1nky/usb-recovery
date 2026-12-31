@@ -106,6 +106,7 @@ namespace UsbRecovery
         }
         void PresentActivity(RecoveryStageProgress update)
         {
+            AcceptEarlySamples(update);
             runPresentation.Apply(update);runStatusCard.Present(runPresentation);
             activityView.SetPhase(update.Title,update.State=="reused"?"Проверенный результат этапа используется повторно":update.Key=="finished"?"Открой найденные файлы, проверь и сохрани нужное":"Поиск по рабочей копии · исходный носитель не изменяется");
             activityView.CandidateCaption=update.Key=="finished"?"ВСЕГО КАНДИДАТОВ":"НАЙДЕНО НА ЭТАПЕ";activityView.SetProgress(update.Completed,update.Total);activityView.FoundCandidates=update.Candidates;
@@ -114,7 +115,7 @@ namespace UsbRecovery
         void BeginActivity(string title,string detail)
         {
             ShowRunStatus();
-            if(!busy){runPresentation.Reset();lastOperationCancelled=false;}runPresentation.StartPhase(title,detail);runStatusCard.Present(runPresentation);activityView.CandidateCaption="НАЙДЕНО НА ЭТАПЕ";activityView.ClearProgress();activityView.FoundCandidates=-1;activityView.SetPhase(title,detail);activityView.IsActive=true;}
+            if(!busy){ResetEarlyPreview();runPresentation.Reset();lastOperationCancelled=false;}runPresentation.StartPhase(title,detail);runStatusCard.Present(runPresentation);activityView.CandidateCaption="НАЙДЕНО НА ЭТАПЕ";activityView.ClearProgress();activityView.FoundCandidates=-1;activityView.SetPhase(title,detail);activityView.IsActive=true;}
         public RecoveryForm(bool autoDiscover)
         {
             Text = "Флешки и образы"; Font = new Font("Segoe UI", 10F);
@@ -180,6 +181,7 @@ namespace UsbRecovery
             UiTheme.ApplyTree(this);badge.BackColor=Color.FromArgb(231,243,237);badge.ForeColor=Color.FromArgb(41,117,85);
             start.Enabled = disks.SelectedItem is DiskInfo;
             disks.SelectedIndexChanged+=delegate{var selected=disks.SelectedItem as DiskInfo;if(!busy&&!loading)start.Enabled=selected!=null;if(selected!=null)sourceHelp.Text=String.Format("{0:0.0} ГБ · {1} · только чтение",selected.Size/1000000000.0,String.IsNullOrEmpty(selected.Letters)?"без буквы диска":selected.Letters);};
+            Disposed+=delegate{ResetEarlyPreview();};
             if(autoDiscover)Shown+=delegate{RefreshDisks();};
             FormClosing+=delegate(object sender,FormClosingEventArgs e){if(busy){e.Cancel=true;MessageBox.Show(this,"Сначала нажми «Остановить» и дождись завершения чтения.","Идёт восстановление");}};
         }
@@ -193,6 +195,7 @@ namespace UsbRecovery
         void OpenPath(string path) { try { if (!String.IsNullOrEmpty(path)) Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch (Exception e) { MessageBox.Show(this, e.Message); } }
         void UpdateResultAction()
         {
+            fileList.AccessibleDescription=null;
             fileList.Text=!String.IsNullOrEmpty(lastDirectory)&&Directory.Exists(lastDirectory)&&!File.Exists(Path.Combine(lastDirectory,"files-index.json"))?"Подготовить найденное":"Все файлы и экспорт";
         }
         async void VerifyLocalVideo()
@@ -232,7 +235,7 @@ namespace UsbRecovery
         }
         async void ShowRecoveredFiles()
         {
-            if(busy)return;string folder=lastDirectory;
+            if(busy){ShowEarlyPreview();return;}string folder=lastDirectory;
             if(String.IsNullOrEmpty(folder)||!Directory.Exists(folder))using(var dialog=new FolderBrowserDialog{Description="Папка готового или остановленного восстановления. Каталог незавершённых результатов будет подготовлен отдельно.",ShowNewFolderButton=false}){if(dialog.ShowDialog(this)!=DialogResult.OK)return;folder=dialog.SelectedPath;}
             if(!File.Exists(Path.Combine(folder,"files-index.json"))&&!await PrepareFoundFilesAsync(folder))return;
             try{using(var viewer=new RecoveryFilesForm(folder))viewer.ShowDialog(this);}catch(IOException e){MessageBox.Show(this,e.Message,"Каталог файлов");}catch(UnauthorizedAccessException){MessageBox.Show(this,"Нет доступа к папке результатов.","Каталог файлов");}

@@ -97,7 +97,9 @@ namespace UsbRecovery
                 lastActivityState = state;
                 lastActivityTick = now;
                 var checkpoint = session == null ? null : session.MethodCheckpoint(currentKey);
+                var samples = session != null && (state == "complete" || state == "reused") ? EarlyPreviewSample.Select(session.Completed(currentKey)) : null;
                 activity(new RecoveryStageProgress { Key = currentKey, Title = currentTitle, State = state, Completed = done, Total = total, Candidates = candidates,
+                    EarlySamples = samples, EarlyPreviewDirectory = samples != null && samples.Length != 0 ? directory : null,
                     CheckpointSequence = checkpoint == null ? 0 : checkpoint.Sequence, ResumingCheckpoint = resumingCheckpoint && checkpoint != null });
             };
             var source = new ImageRecoverySource(image);

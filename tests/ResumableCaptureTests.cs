@@ -157,6 +157,96 @@ public static class ResumableCaptureTests
             else{var result=Copy(input,run,true,true,false);byte[] expected=(byte[])data.Clone();Array.Clear(expected,0,65536);Buffer.BlockCopy(data,1024,expected,1024,512);Check(result.Sha256==Hash(expected)&&Hash(run.Partial)==Hash(expected),"torn pending repair resumes transaction exactly");Check(result.UnreadBytes==65536-512&&!File.Exists(patch),"pending commit updates gap map and removes staging file");}
         }
     }
+    // Let the real acquisition code stage a pending repair, then fail its
+    // output write using a lock on our own ordinary generated file. No
+    // fabricated checkpoint or device access is needed for these controls.
+    static Run InterruptedGroupedRepair(bool leaveOneMissing=false)
+    {
+        const int block=64*1024;var run=new Run("grouped-pending");
+        int retryStart=-1;FileStream held=null;bool failed=false;
+        using(var input=new TestSource(data)){
+            input.Fault=(p,n)=>retryStart<0?(Overlap(p,n,block,block)||Overlap(p,n,3*block,block)):
+                leaveOneMissing&&Overlap(p,n,block+17*512,512);
+            input.BeforeRead=(p,n)=>{
+                if(retryStart<0||held!=null||p!=block||n!=block)return;
+                held=new FileStream(run.Partial,FileMode.Open,FileAccess.Read,FileShare.ReadWrite);
+                held.Lock(block,512);
+            };
+            try{Copy(input,run,rescue:true,progress:(done,total)=>{if(done==total&&retryStart<0)retryStart=input.Reads.Count;});}
+            catch(IOException){failed=true;}
+            finally{if(held!=null){held.Unlock(block,512);held.Dispose();}}
+            Check(failed&&held!=null&&File.Exists(run.Head+".repair.partial"),"real output failure leaves a staged grouped repair transaction");
+            Check(input.Writes==0,"interrupted acquisition source unchanged");
+        }
+        bool rejected=false;try{ResumableCapture.VerifyCompletedImage(run.Head,run.Partial,CancellationToken.None);}catch(IOException){rejected=true;}
+        Check(rejected,"interrupted transaction never passes the completed verifier");
+        return run;
+    }
+    static void GroupedPendingReplay()
+    {
+        const int block=64*1024;
+        for(int mode=0;mode<6;mode++){
+            var run=InterruptedGroupedRepair();
+            byte[] source=(byte[])data.Clone();if(mode==2)source[block+171]^=7;
+            string stagedHash=Hash(run.Head+".repair.partial");
+            string previousOutput=Hash(run.Partial);using(var input=new TestSource(source))using(var token=new CancellationTokenSource()){
+                if(mode==1){
+                    // Fail a coarse verification after one aligned sector was
+                    // already read; the complete group has to be reread.
+                    input.ShortCount=(p,n)=>p==block&&n==block?512:n;
+                    input.Fault=(p,n)=>p==block+512&&n>512;
+                }
+                if(mode==3)input.Fault=(p,n)=>Overlap(p,n,3*block+512,512);
+                if(mode==4)input.Zero=(p,n)=>p==block&&n>512;
+                if(mode==5)input.BeforeRead=(p,n)=>{if(p==block&&n==block)token.Cancel();};
+                bool rejected=false;
+                try{
+                    var result=Copy(input,run,true,true,false,token:token.Token);
+                    Check(mode<=1,"damaged-source or incomplete pending repair must be rejected");
+                    Check(result.UnreadBytes==0&&result.Sha256==Hash(data)&&Hash(run.Partial)==Hash(data),"grouped pending replay verifies all original bytes exactly");
+                    Check(!File.Exists(run.Head+".repair.partial"),"verified pending transaction is completed and staging removed");
+                }catch(IOException){rejected=true;}
+                catch(OperationCanceledException){Check(mode==5,"unexpected pending replay cancellation");rejected=true;}
+                Check(rejected==(mode>=2),"only verified pending bytes can be committed");
+                // Offset-aligned identity probes are <=4096; gaps 64 and
+                // 192 KiB do not intersect those 16 samples in this fixture.
+                var repair=input.Reads.Where(x=>Overlap(x.Offset,x.Count,block,block)||Overlap(x.Offset,x.Count,3*block,block)).ToArray();
+                Check(repair.All(x=>x.Offset>=block&&x.Offset+x.Count<=2*block||x.Offset>=3*block&&x.Offset+x.Count<=4*block),"pending verification never reads across unrelated ranges");
+                if(mode==0){
+                    Console.WriteLine("DEV grouped-pending: {0} calls / {1} requested bytes; source verify including samples {2} calls",repair.Length,repair.Sum(x=>x.Count),input.Reads.Count);
+                    Check(repair.Length==2&&repair.All(x=>x.Count==block),"two recovered 64KiB ranges are verified in two requests");
+                }
+                if(mode==1)Check(repair.Count(x=>x.Count==512)==128&&repair.Count(x=>x.Offset==block&&x.Count==512)==1,"failed partially-read group is fully rechecked sector by sector");
+                if(mode>=2)Check(Hash(run.Partial)==previousOutput&&File.Exists(run.Head+".repair.partial")&&Hash(run.Head+".repair.partial")==stagedHash,"rejected repair preserves prior output and staged evidence");
+                Check(input.Writes==0,"pending replay never writes source");
+            }
+        }
+        var partial=InterruptedGroupedRepair(true);long missingAt=block+17*512;
+        using(var input=new TestSource(data){Fault=(p,n)=>Overlap(p,n,missingAt,512)}){
+            var result=Copy(input,partial,true,true,false);
+            byte[] expected=(byte[])data.Clone();Array.Clear(expected,(int)missingAt,512);
+            var gap=result.Ranges.Single();
+            Check(result.Sha256==Hash(expected)&&Hash(partial.Partial)==Hash(expected)&&result.UnreadBytes==512&&gap.Offset==missingAt&&gap.Length==512,
+                "remaining unknown sector splits replay ranges and keeps its exact placeholder");
+            Check(!input.Reads.Any(x=>Overlap(x.Offset,x.Count,missingAt,512)),"pending replay does not query the still-unknown sector");
+            Check(ResumableCapture.VerifyCompletedImage(partial.Head,partial.Partial,CancellationToken.None).UnreadBytes==512,"partial transaction preserves verified map");
+        }
+        // A structurally consistent tampered staged record describes a
+        // surviving unknown range as zero placeholders but actually stores
+        // nonzero bytes. It is not safe even when its self-hashes agree.
+        var tampered=InterruptedGroupedRepair();string patch=tampered.Head+".repair.partial";
+        object head=PrivateLoad(tampered.Head);
+        object pending=head.GetType().GetField("Pending").GetValue(head);
+        object next=pending.GetType().GetField("Next").GetValue(pending);
+        byte[] bytes=File.ReadAllBytes(patch);bytes[block]=0x7d;
+        Set(next,"Missing",new List<ResumableRange>{new ResumableRange{Offset=block,Length=512}});Set(next,"Sha256",Hash(bytes));
+        File.WriteAllBytes(patch,bytes);SavePrivateHead(tampered.Head,head);
+        string previous=Hash(tampered.Partial);using(var input=new TestSource(data)){
+            bool rejected=false;try{Copy(input,tampered,true,true,false);}catch(IOException){rejected=true;}
+            Check(rejected&&Hash(tampered.Partial)==previous&&File.Exists(patch),"nonzero bytes marked unknown cannot masquerade as repaired output");
+            Check(!input.Reads.Any(x=>Overlap(x.Offset,x.Count,block,block)||Overlap(x.Offset,x.Count,3*block,block)),"bad staged placeholders rejected before source repair probes");
+        }
+    }
     static Exception AtomicFailure(string path,string text,CancellationToken token)
     {
         try{typeof(ResumableCapture).GetMethod("Atomic",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{path,text,token});return null;}
@@ -333,7 +423,7 @@ public static class ResumableCaptureTests
                 return 3;
             }
             string project=Path.GetFullPath(args.Length>0?args[0]:Directory.GetCurrentDirectory());root=Path.Combine(project,".build","resume-capture-tests-"+DateTime.UtcNow.ToString("yyyyMMddTHHmmssfffZ"));Directory.CreateDirectory(root);data=new byte[ResumableCapture.ChunkBytes*2+512];new Random(3301).NextBytes(data);string original=Hash(data);
-            ExactAndResume();Rejections();ReadErrors();FairBoundedRetry();PendingRepair(false,false);PendingRepair(true,false);PendingRepair(false,true);SmallGeometry();CompletedVerification();AtomicReaders();CaptureAtomicCancellation();CaptureAtomicFailure();IncompleteAtomicReaderPreservesOriginalError();KilledCaptureProcess();OutputWriteFailure();Check(Hash(data)==original,"all synthetic source bytes remain unchanged");
+            ExactAndResume();Rejections();ReadErrors();FairBoundedRetry();PendingRepair(false,false);PendingRepair(true,false);PendingRepair(false,true);GroupedPendingReplay();SmallGeometry();CompletedVerification();AtomicReaders();CaptureAtomicCancellation();CaptureAtomicFailure();IncompleteAtomicReaderPreservesOriginalError();KilledCaptureProcess();OutputWriteFailure();Check(Hash(data)==original,"all synthetic source bytes remain unchanged");
             string summary="PASS ResumableCapture: "+checks+" checks; exact/rescue resume, output hashes and journal/source identity,16x4KiB sampled source checks (not arbitrary-write detection), good-first late bounded retry, bad ranges, transactional torn repair, cancellation/disconnect/EOF/alignment, tamper/path/hardlink rejection, owned worker kill, OS output range-lock, bounded atomic reader retries/cancellation and unchanged durable data; synthetic regular files/streams only. Results: "+root;
             Console.WriteLine(summary);File.WriteAllText(Path.Combine(project,"tests","ResumableCaptureTests.result.txt"),summary,Encoding.UTF8);return 0;
         }catch(Exception ex){

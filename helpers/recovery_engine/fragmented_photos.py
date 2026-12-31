@@ -267,14 +267,40 @@ class PhotoAssembler:
         channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(color)
         legal = {0: {1, 2, 4, 8, 16}, 2: {8, 16}, 3: {1, 2, 4, 8}, 4: {8, 16}, 6: {8, 16}}
         if (not channels or depth not in legal[color] or not width or not height or
-                width * height > MAX_PIXELS or compression or filtering or interlace):
+                width * height > MAX_PIXELS or compression or filtering or interlace not in (0, 1)):
             self.skipped["png_unsupported_header"] += 1
             return None
-        row_bytes = 1 + (width * channels * depth + 7) // 8
-        expected = height * row_bytes
-        if expected > MAX_FILE:
-            return None
-        return dict(expected=expected, row_bytes=row_bytes, color=color, depth=depth)
+        # W3C PNG 3, 8.2 Pass extraction: each nonempty reduced image has
+        # its own packed row width, padding and filter bytes. Store at most
+        # seven spans, never an offset per row or a second decoded image.
+        passes = (((0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4),
+                   (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2))
+                  if interlace else ((0, 0, 1, 1),))
+        expected, layout = 0, []
+        for x, y, dx, dy in passes:
+            if x >= width or y >= height:
+                continue
+            columns, rows = (width - 1 - x) // dx + 1, (height - 1 - y) // dy + 1
+            stride = 1 + (columns * channels * depth + 7) // 8
+            end = expected + rows * stride
+            if end > MAX_FILE:
+                return None
+            layout.append((expected, end, stride))
+            expected = end
+        return dict(expected=expected, layout=tuple(layout), color=color, depth=depth)
+
+    @staticmethod
+    def valid_filters(layout, decoded, block):
+        """Check filter positions within this inflated fragment, across pass boundaries."""
+        end = decoded + len(block)
+        view = memoryview(block)
+        for start, stop, stride in layout:
+            left, right = max(start, decoded), min(stop, end)
+            if left < right:
+                first = left + (start - left) % stride
+                if any(value > 4 for value in view[first-decoded:right-decoded:stride]):
+                    return False
+        return True
 
     @staticmethod
     def palette_size(raw, header):
@@ -459,12 +485,9 @@ class PhotoAssembler:
                         raise LimitReached("decode_budget")
                     if count > expected or trial.unconsumed_tail or trial.unused_data:
                         continue
-                    # Every non-interlaced scanline starts with a filter byte
-                    # 0..4. Checking it as soon as it survives inflation rejects
-                    # permutations of stored/weakly compressed IDAT fragments
-                    # before waiting for the final zlib Adler checksum.
-                    first_filter = (-decoded) % header["row_bytes"]
-                    if any(value > 4 for value in block[first_filter::header["row_bytes"]]):
+                    # A stream split across IDATs or Adam7 passes still has
+                    # exactly one filter byte (0..4) before each nonempty row.
+                    if not self.valid_filters(header["layout"], decoded, block):
                         continue
                     next_chain = chain + physical_parts
                     if trial.eof:

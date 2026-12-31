@@ -11,8 +11,9 @@ namespace UsbRecovery
     /// Enterprise Forensic Apple HFS+ / HFSX Filesystem Scout and Deleted Record Carver.
     /// Supports primary (offset 1024) and backup volume headers (0x482B 'H+', 0x4858 'HX'),
     /// big-endian catalog B-Tree parsing, CNID hierarchy resolution, direct extent mapping,
-    /// and carving of deleted/orphan catalog file records from B-tree node slack.
-    /// 100% offline, zero network telemetry, strictly bounded 64 KiB memory.
+    /// and heuristic carving of candidate orphan file records. Direct forks
+    /// use bounded read buffers; B-tree allocation and extent overflow aren't
+    /// verified by this metadata scout.
     /// </summary>
     public static class HfsPlusScout
     {
@@ -46,10 +47,12 @@ namespace UsbRecovery
             public uint ClumpSize { get; set; }
             public uint TotalBlocks { get; set; }
             public List<HfsPlusExtent> Extents { get; set; }
+            public bool ExtentLayoutValid { get; set; }
 
             public HfsPlusForkData()
             {
                 Extents = new List<HfsPlusExtent>();
+                ExtentLayoutValid = true;
             }
         }
 
@@ -88,8 +91,9 @@ namespace UsbRecovery
 
             public long BlockToOffset(uint block)
             {
-                if (block >= TotalBlocks || BlockSize == 0) return -1;
-                return PhysicalOffset + ((long)block * BlockSize);
+                if (block >= TotalBlocks || BlockSize == 0 || PhysicalOffset < 0) return -1;
+                ulong relative = (ulong)block * BlockSize;
+                return relative <= (ulong)(long.MaxValue - PhysicalOffset) ? PhysicalOffset + (long)relative : -1;
             }
         }
 
@@ -126,10 +130,12 @@ namespace UsbRecovery
             public int FilesCount { get; set; }
             public int DeletedCount { get; set; }
             public long TotalRecoverableBytes { get; set; }
+            public string CatalogStatus { get; set; }
 
             public HfsPlusScoutResult()
             {
                 Status = "Unknown";
+                CatalogStatus = "NotChecked";
                 Files = new List<HfsPlusFileRecord>();
             }
 
@@ -181,7 +187,7 @@ namespace UsbRecovery
 
         public static bool IsHfsPlusHeader(byte[] sector, int offset = 0)
         {
-            if (sector == null || sector.Length < offset + 512) return false;
+            if (sector == null || offset < 0 || offset > sector.Length - 512) return false;
             ushort sig = ReadBig16(sector, offset);
             return (sig == HfsPlusMagic || sig == HfsXMagic);
         }
@@ -197,7 +203,9 @@ namespace UsbRecovery
             uint totalBlks = ReadBig32(buf, offset + 44);
             uint freeBlks = ReadBig32(buf, offset + 48);
 
-            if (blkSize < 512 || (blkSize & (blkSize - 1)) != 0 || totalBlks == 0)
+            ulong volumeBytes = (ulong)totalBlks * blkSize;
+            if (blkSize < 512 || (blkSize & (blkSize - 1)) != 0 || totalBlks == 0 ||
+                physicalOffset < 0 || volumeBytes > (ulong)(long.MaxValue - physicalOffset))
                 return null;
 
             var vh = new HfsPlusVolumeHeader
@@ -220,7 +228,7 @@ namespace UsbRecovery
                 FreeBlocks = freeBlks,
                 NextAllocation = ReadBig32(buf, offset + 52),
                 NextCatalogId = ReadBig32(buf, offset + 260),
-                TotalVolumeBytes = (long)totalBlks * blkSize
+                TotalVolumeBytes = (long)volumeBytes
             };
 
             vh.AllocationFork = ParseForkData(buf, offset + 112, vh);
@@ -240,15 +248,23 @@ namespace UsbRecovery
             };
 
             // Parse 8 extent descriptors (each: uint startBlock, uint blockCount = 8 bytes)
+            bool terminated = false;
             for (int i = 0; i < 8; i++)
             {
                 int extOffset = offset + 16 + (i * 8);
                 uint start = ReadBig32(buf, extOffset);
                 uint count = ReadBig32(buf, extOffset + 4);
-                if (count > 0)
+                if (count == 0)
                 {
+                    if (start != 0) fork.ExtentLayoutValid = false;
+                    terminated = true;
+                }
+                else
+                {
+                    if (terminated) fork.ExtentLayoutValid = false;
                     long phys = vh.BlockToOffset(start);
-                    long len = (long)count * vh.BlockSize;
+                    ulong extentBytes = (ulong)count * vh.BlockSize;
+                    long len = extentBytes <= long.MaxValue ? (long)extentBytes : -1;
                     fork.Extents.Add(new HfsPlusExtent
                     {
                         StartBlock = start,
@@ -280,7 +296,7 @@ namespace UsbRecovery
         public static HfsPlusScoutResult Scout(Stream stream, CancellationToken ct)
         {
             var result = new HfsPlusScoutResult();
-            if (stream == null || !stream.CanRead)
+            if (stream == null || !stream.CanRead || !stream.CanSeek)
             {
                 result.Status = "InvalidStream";
                 return result;
@@ -330,6 +346,12 @@ namespace UsbRecovery
             }
 
             var vh = result.VolumeHeader;
+            if (vh.TotalVolumeBytes > stream.Length - vh.PhysicalOffset)
+            {
+                result.Status = "Partial";
+                result.CatalogStatus = "VolumeTruncated";
+                return result;
+            }
 
             // 2. Locate Backup Volume Header (1024 bytes before end of volume)
             long backupOffset = vh.PhysicalOffset + vh.TotalVolumeBytes - 1024L;
@@ -349,10 +371,7 @@ namespace UsbRecovery
 
             // 3. Traverse Catalog B-Tree and Carve Records
             var files = new List<HfsPlusFileRecord>();
-            if (vh.CatalogFork != null && vh.CatalogFork.Extents.Count > 0)
-            {
-                ParseCatalogFile(stream, vh, files, ct);
-            }
+            result.CatalogStatus = ParseCatalogFile(stream, vh, files, ct);
 
             // 4. Carve Orphan / Deleted File Records from Unallocated Blocks
             var carved = CarveCatalogRecordsFromStream(stream, vh, ct);
@@ -382,7 +401,11 @@ namespace UsbRecovery
                 else fls++;
 
                 if (files[i].IsDeleted) dels++;
-                recoverable += files[i].Size;
+                if (!files[i].IsDirectory && files[i].Size >= 0 && files[i].DataFork != null &&
+                    (ulong)files[i].Size == files[i].DataFork.LogicalSize &&
+                    ValidDirectFork(stream, vh, files[i].DataFork) &&
+                    files[i].Size <= long.MaxValue - recoverable)
+                    recoverable += files[i].Size;
             }
 
             result.Files = files;
@@ -390,7 +413,7 @@ namespace UsbRecovery
             result.FilesCount = fls;
             result.DeletedCount = dels;
             result.TotalRecoverableBytes = recoverable;
-            result.Status = "OK";
+            result.Status = result.CatalogStatus == "DirectExtentNodesScanned" ? "OK" : "Partial";
 
             return result;
         }
@@ -399,81 +422,112 @@ namespace UsbRecovery
         // Catalog B-Tree Parsing
         // =========================================================================
 
-        static void ParseCatalogFile(Stream stream, HfsPlusVolumeHeader vh, List<HfsPlusFileRecord> files, CancellationToken ct)
+        // Validate the entire direct allocation map first, including physical
+        // extents outside the logical EOF. No guessed holes/overflow extents.
+        static bool ValidDirectFork(Stream stream, HfsPlusVolumeHeader vh, HfsPlusForkData fork)
         {
-            if (vh.CatalogFork.Extents.Count == 0) return;
-
-            long catalogStart = vh.CatalogFork.Extents[0].PhysicalOffset;
-            if (catalogStart < 0 || catalogStart >= stream.Length) return;
-
-            // Read B-Tree Header Node (Node 0)
-            byte[] node0 = new byte[8192];
-            stream.Seek(catalogStart, SeekOrigin.Begin);
-            int read = stream.Read(node0, 0, 8192);
-            if (read < 256) return;
-
-            // Node descriptor: 14 bytes
-            sbyte nodeKind = (sbyte)node0[8];
-            if (nodeKind != NodeKindHeader) return;
-
-            ushort numRecords = ReadBig16(node0, 10);
-            // Header record starts at byte 14:
-            // ushort treeDepth (14), uint rootNode (16), uint userRecords (20), uint firstLeaf (24), uint lastLeaf (28), ushort nodeSize (32)
-            ushort nodeSize = ReadBig16(node0, 32);
-            if (nodeSize < 512 || nodeSize > 32768) nodeSize = 4096;
-
-            uint totalNodes = ReadBig32(node0, 36);
-
-            // Read through catalog extents and parse all Leaf Nodes
-            byte[] nodeBuffer = new byte[nodeSize];
-            long currentOffset = catalogStart;
-            long catalogEnd = catalogStart + (long)vh.CatalogFork.LogicalSize;
-
-            for (int extIdx = 0; extIdx < vh.CatalogFork.Extents.Count; extIdx++)
+            if (stream == null || !stream.CanRead || !stream.CanSeek || vh == null || fork == null ||
+                fork.Extents == null || fork.Extents.Count > 8 || !fork.ExtentLayoutValid ||
+                vh.BlockSize < 512 || (vh.BlockSize & (vh.BlockSize-1)) != 0 || vh.PhysicalOffset < 0 ||
+                vh.PhysicalOffset > stream.Length || vh.TotalBlocks == 0) return false;
+            ulong volumeBytes = (ulong)vh.TotalBlocks * vh.BlockSize;
+            if (volumeBytes > (ulong)(stream.Length - vh.PhysicalOffset) ||
+                (long)volumeBytes != vh.TotalVolumeBytes || fork.LogicalSize > long.MaxValue) return false;
+            ulong blocks = 0;
+            for (int i=0;i<fork.Extents.Count;i++)
             {
-                var ext = vh.CatalogFork.Extents[extIdx];
-                for (long extPos = ext.PhysicalOffset; extPos < ext.PhysicalOffset + ext.Length && extPos < catalogEnd; extPos += nodeSize)
+                HfsPlusExtent ext = fork.Extents[i];
+                if (ext == null || ext.BlockCount == 0 || ext.StartBlock >= vh.TotalBlocks ||
+                    ext.BlockCount > vh.TotalBlocks-ext.StartBlock ||
+                    ext.PhysicalOffset != vh.BlockToOffset(ext.StartBlock) ||
+                    ext.Length <= 0 || (ulong)ext.Length != (ulong)ext.BlockCount*vh.BlockSize) return false;
+                ulong end=(ulong)ext.StartBlock+ext.BlockCount;
+                for(int j=0;j<i;j++)
                 {
-                    if (ct.IsCancellationRequested) return;
-                    if (extPos + nodeSize > stream.Length) break;
-
-                    stream.Seek(extPos, SeekOrigin.Begin);
-                    int nr = stream.Read(nodeBuffer, 0, nodeSize);
-                    if (nr < nodeSize) break;
-
-                    sbyte nKind = (sbyte)nodeBuffer[8];
-                    if (nKind == NodeKindLeaf)
-                    {
-                        ParseCatalogLeafNode(nodeBuffer, vh, files);
-                    }
+                    HfsPlusExtent earlier=fork.Extents[j];
+                    if(ext.StartBlock<(ulong)earlier.StartBlock+earlier.BlockCount && earlier.StartBlock<end)return false;
                 }
+                blocks+=ext.BlockCount;
             }
+            return blocks==fork.TotalBlocks && blocks<=vh.TotalBlocks &&
+                fork.LogicalSize<=blocks*vh.BlockSize;
         }
 
-        static void ParseCatalogLeafNode(byte[] node, HfsPlusVolumeHeader vh, List<HfsPlusFileRecord> files)
+        static bool ReadForkRange(Stream stream,HfsPlusForkData fork,long logicalOffset,byte[] buffer,int count)
+        {
+            if(logicalOffset<0 || count<0 || count>buffer.Length ||
+                (ulong)logicalOffset>fork.LogicalSize || (ulong)count>fork.LogicalSize-(ulong)logicalOffset)return false;
+            int written=0;
+            foreach(var ext in fork.Extents){
+                if(logicalOffset>=ext.Length){logicalOffset-=ext.Length;continue;}
+                int wanted=(int)Math.Min(count-written,ext.Length-logicalOffset);
+                stream.Seek(ext.PhysicalOffset+logicalOffset,SeekOrigin.Begin);
+                while(wanted>0){
+                    int got=stream.Read(buffer,written,wanted);
+                    if(got<=0 || got>wanted)return false;
+                    wanted-=got;written+=got;
+                }
+                if(written==count)return true;
+                logicalOffset=0;
+            }
+            return written==count;
+        }
+
+        static string ParseCatalogFile(Stream stream, HfsPlusVolumeHeader vh, List<HfsPlusFileRecord> files, CancellationToken ct)
+        {
+            HfsPlusForkData fork=vh.CatalogFork;
+            if(!ValidDirectFork(stream,vh,fork))return "DirectExtentMapUnsupported";
+            byte[] header=new byte[40];
+            if(!ReadForkRange(stream,fork,0,header,header.Length) || (sbyte)header[8]!=NodeKindHeader)
+                return "HeaderUnreadable";
+            ushort nodeSize=ReadBig16(header,32);
+            uint totalNodes=ReadBig32(header,36);
+            if(nodeSize<512||nodeSize>32768||(nodeSize&(nodeSize-1))!=0||
+                totalNodes==0||(ulong)totalNodes*nodeSize!=fork.LogicalSize)return "InvalidNodeGeometry";
+            byte[] nodeBuffer=new byte[nodeSize];
+            for(uint node=0;node<totalNodes;node++){
+                if(ct.IsCancellationRequested)return "Cancelled";
+                if(!ReadForkRange(stream,fork,(long)node*nodeSize,nodeBuffer,nodeSize))return "NodeUnreadable";
+                if((sbyte)nodeBuffer[8]==NodeKindLeaf && !ParseCatalogLeafNode(nodeBuffer,vh,files))
+                    return "InvalidLeafRecordBounds";
+            }
+            return "DirectExtentNodesScanned";
+        }
+
+        static bool ParseCatalogLeafNode(byte[] node, HfsPlusVolumeHeader vh, List<HfsPlusFileRecord> files)
         {
             ushort numRecords = ReadBig16(node, 10);
             int nodeSize = node.Length;
-
-            // Record offsets are located at the end of the node (2 bytes per record, growing backwards)
+            // Reverse-order table includes one extra offset marking free space.
+            int tableStart=nodeSize-(numRecords+1)*2;
+            if(tableStart<14||ReadBig16(node,nodeSize-2)!=14)return false;
+            int prior=14;
+            for(int i=1;i<=numRecords;i++){
+                int next=ReadBig16(node,nodeSize-(i+1)*2);
+                if(next<=prior||next>tableStart||(next&1)!=0)return false;
+                prior=next;
+            }
+            // Don't expose the first record of a malformed leaf as checked.
+            var staged=new List<HfsPlusFileRecord>();
             for (int r = 0; r < numRecords; r++)
             {
                 int offPtr = nodeSize - ((r + 1) * 2);
-                if (offPtr < 14) break;
                 ushort recOffset = ReadBig16(node, offPtr);
-                if (recOffset < 14 || recOffset + 6 > nodeSize) continue;
+                int recordEnd=ReadBig16(node,offPtr-2);
+                if (recOffset + 8 > recordEnd) return false;
 
                 // Catalog Key:
                 // ushort keyLength (at recOffset)
                 // uint parentCnid (recOffset + 2)
                 // HFSUniStr255 nodeName (ushort length at recOffset + 6, characters at recOffset + 8)
                 ushort keyLen = ReadBig16(node, recOffset);
-                if (recOffset + 2 + keyLen + 2 > nodeSize) continue;
+                if (recOffset + 2 + keyLen + 2 > recordEnd) return false;
 
                 uint parentCnid = ReadBig32(node, recOffset + 2);
                 ushort nameLen = ReadBig16(node, recOffset + 6);
                 string name = "";
-                if (nameLen > 0 && nameLen <= 255 && recOffset + 8 + (nameLen * 2) <= nodeSize)
+                if(nameLen>255||keyLen!=6+nameLen*2)return false;
+                if (nameLen > 0)
                 {
                     var sb = new StringBuilder();
                     for (int ci = 0; ci < nameLen; ci++)
@@ -486,8 +540,6 @@ namespace UsbRecovery
 
                 // Record Data starts at recOffset + 2 + keyLen
                 int dataOffset = recOffset + 2 + keyLen;
-                if (dataOffset + 2 > nodeSize) continue;
-
                 ushort recordType = ReadBig16(node, dataOffset);
                 if (recordType == RecordTypeFile)
                 {
@@ -499,7 +551,7 @@ namespace UsbRecovery
                     // uint createDate (12), modifyDate (16), attributeModDate (20), accessDate (24), backupDate (28)
                     // HFSPlusForkData dataFork (dataOffset + 88)
                     // HFSPlusForkData resourceFork (dataOffset + 168)
-                    if (dataOffset + 248 <= nodeSize)
+                    if (dataOffset + 248 <= recordEnd)
                     {
                         uint cnid = ReadBig32(node, dataOffset + 8);
                         ushort flags = ReadBig16(node, dataOffset + 2);
@@ -508,6 +560,7 @@ namespace UsbRecovery
                         DateTime aTime = ParseHfsTimestamp(ReadBig32(node, dataOffset + 24));
 
                         var fork = ParseForkData(node, dataOffset + 88, vh);
+                        if(fork.LogicalSize>long.MaxValue)return false;
 
                         var file = new HfsPlusFileRecord
                         {
@@ -525,12 +578,12 @@ namespace UsbRecovery
                             DataFork = fork
                         };
 
-                        files.Add(file);
-                    }
+                        staged.Add(file);
+                    }else return false;
                 }
                 else if (recordType == RecordTypeFolder)
                 {
-                    if (dataOffset + 88 <= nodeSize)
+                    if (dataOffset + 88 <= recordEnd)
                     {
                         uint cnid = ReadBig32(node, dataOffset + 8);
                         DateTime cTime = ParseHfsTimestamp(ReadBig32(node, dataOffset + 12));
@@ -548,10 +601,12 @@ namespace UsbRecovery
                             ModifyTimeUtc = mTime,
                             Size = 0
                         };
-                        files.Add(folder);
-                    }
-                }
+                        staged.Add(folder);
+                    }else return false;
+                }else if(recordType!=RecordTypeFolderThread&&recordType!=RecordTypeFileThread)return false;
             }
+            files.AddRange(staged);
+            return true;
         }
 
         // =========================================================================
@@ -590,27 +645,11 @@ namespace UsbRecovery
                                 ulong logicalSize = ReadBig64(block, pos + 88);
                                 if (logicalSize > 0 && logicalSize < (ulong)stream.Length)
                                 {
-                                    uint startBlk = ReadBig32(block, pos + 104);
-                                    uint blkCnt = ReadBig32(block, pos + 108);
-
-                                    if (startBlk < vh.TotalBlocks && blkCnt > 0 && blkCnt <= vh.TotalBlocks)
+                                    var fork = ParseForkData(block,pos+88,vh);
+                                    if (ValidDirectFork(stream,vh,fork))
                                     {
                                         DateTime cTime = ParseHfsTimestamp(createSec);
                                         DateTime mTime = ParseHfsTimestamp(modSec);
-                                        long phys = vh.BlockToOffset(startBlk);
-
-                                        var fork = new HfsPlusForkData
-                                        {
-                                            LogicalSize = logicalSize,
-                                            TotalBlocks = blkCnt
-                                        };
-                                        fork.Extents.Add(new HfsPlusExtent
-                                        {
-                                            StartBlock = startBlk,
-                                            BlockCount = blkCnt,
-                                            PhysicalOffset = phys,
-                                            Length = (long)blkCnt * vh.BlockSize
-                                        });
 
                                         string cname = "HFS_CNID_" + cnid;
                                         var rec = new HfsPlusFileRecord
@@ -643,29 +682,23 @@ namespace UsbRecovery
 
         public static void ExtractFile(Stream diskStream, HfsPlusVolumeHeader header, HfsPlusFileRecord file, Stream outputStream)
         {
-            if (diskStream == null || file == null || outputStream == null || file.Size <= 0) return;
-            if (file.DataFork == null || file.DataFork.Extents.Count == 0) return;
-
-            long remaining = file.Size;
+            if (file==null || file.IsDirectory || file.Size<0 || outputStream==null ||
+                !outputStream.CanWrite || ReferenceEquals(diskStream,outputStream) ||
+                !ValidDirectFork(diskStream,header,file.DataFork) ||
+                (ulong)file.Size!=file.DataFork.LogicalSize)
+                throw new InvalidDataException("HFS_DIRECT_EXTENT_MAP_UNSUPPORTED");
+            // Read only logical bytes. A short read aborts rather than
+            // silently splicing a later extent onto an incomplete prefix.
+            // Callers must stage output and discard it if an exception occurs;
+            // this Stream overload does not own publication/rename.
             byte[] buffer = new byte[65536];
-
-            for (int i = 0; i < file.DataFork.Extents.Count && remaining > 0; i++)
+            for(long logical=0;logical<file.Size;)
             {
-                var ext = file.DataFork.Extents[i];
-                if (ext.PhysicalOffset <= 0 || ext.PhysicalOffset >= diskStream.Length) continue;
-
-                diskStream.Seek(ext.PhysicalOffset, SeekOrigin.Begin);
-                long extRem = Math.Min(ext.Length, remaining);
-
-                while (extRem > 0)
-                {
-                    int toRead = (int)Math.Min((long)buffer.Length, extRem);
-                    int r = diskStream.Read(buffer, 0, toRead);
-                    if (r <= 0) break;
-                    outputStream.Write(buffer, 0, r);
-                    extRem -= r;
-                    remaining -= r;
-                }
+                int wanted=(int)Math.Min(buffer.Length,file.Size-logical);
+                if(!ReadForkRange(diskStream,file.DataFork,logical,buffer,wanted))
+                    throw new EndOfStreamException("HFS_DIRECT_EXTENT_SHORT_READ");
+                outputStream.Write(buffer,0,wanted);
+                logical+=wanted;
             }
         }
     }

@@ -31,6 +31,12 @@ on:
       - 'scripts/test-rust-signature-scan.ps1'
       - 'helpers/recovery_engine/fragmented_photos.py'
       - 'tests/JpegGapWave6DevTests.py'
+      - 'tests/PngAdam7RecoveryTests.py'
+      - 'tests/fixtures/adam7-pngsuite/**'
+      - 'src/Recovery/Recovery/EarlyRecoveryPreview.cs'
+      - 'src/Recovery/Recovery/RecoveryStageProgress.cs'
+      - 'tests/EarlyRecoveryPreviewTests.cs'
+      - 'tests/EarlyRecoveryPreviewTests.ps1'
       - 'tests/PhotoDecodeEvidenceTests.cs'
       - 'tests/ResultsPaginationTests.cs'
       - 'tests/ResultsPaginationTests.ps1'
@@ -137,6 +143,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Progressive JPEG refinement parity failed' }
           python -B tests/JpegGapWave6DevTests.py -v
           if ($LASTEXITCODE -ne 0) { throw 'JPEG bounded gap regression failed' }
+          python -B tests/PngAdam7RecoveryTests.py -v
+          if ($LASTEXITCODE -ne 0) { throw 'Adam7 recovery regressions failed' }
           ./tests/run_test.ps1 ExtraPhotoCandidateTests
   rust-production-parity:
     runs-on: windows-2025
@@ -186,3 +194,4 @@ jobs:
           ./tests/ResultsSelectionCountTests.ps1 -VerifyForm
           ./tests/ResultsPaginationTests.ps1
           ./tests/ResultOrderSnapshotTests.ps1 -RegressionOnly
+          ./tests/EarlyRecoveryPreviewTests.ps1

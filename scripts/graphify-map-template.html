@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USB Recovery · Карта архитектуры</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0f18;--panel:#111724;--line:#253246;--muted:#9baac0;--text:#eef3fc;--accent:#78a9ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 30% 0%,#172136 0%,#0b0f18 55%);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+button,input,a{font:inherit}button{cursor:pointer;color:inherit;background:#182236;border:1px solid #30405b;border-radius:8px;padding:8px 12px;transition:background .16s ease,border-color .16s ease,transform .16s ease}button:hover{background:#243552;border-color:#6b95d7}button:active{transform:translateY(1px)}button:focus-visible,input:focus-visible,a:focus-visible,.node:focus-visible{outline:2px solid #93bcff;outline-offset:3px}
+a{color:inherit;text-decoration:none}.shell{max-width:1800px;margin:auto;padding:28px 34px 18px}.eyebrow{display:flex;align-items:center;gap:12px;color:#a6bad5;font-size:11px;letter-spacing:1.9px;text-transform:uppercase;font-weight:650}.led{width:7px;height:7px;border-radius:50%;background:#6ee0ad;box-shadow:0 0 15px #6ee0ad88}.top{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin:12px 0 24px}.title{font-size:clamp(30px,3vw,49px);letter-spacing:-1.7px;font-weight:640;line-height:1.06;margin:0}.subtitle{color:var(--muted);max-width:760px;margin:9px 0 0;font-size:14px}.roadmap{border:1px solid #344565;background:#142037;border-radius:10px;padding:11px 16px;white-space:nowrap;transition:border-color .15s,background .15s}.roadmap:hover{background:#213657;border-color:#78a9ff}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}.metric{border:1px solid var(--line);border-radius:11px;padding:12px 16px;background:#111a29ca;display:flex;align-items:center;justify-content:space-between;gap:12px}.num{font-variant-numeric:tabular-nums;font-size:26px;font-weight:650;letter-spacing:-1px}.m-label{color:var(--muted);font-size:12px}.panel{background:#101622;border:1px solid var(--line);border-radius:14px;min-width:0;box-shadow:0 20px 70px #00000028}.layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}.chart-panel{overflow:hidden}.chart-top{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}.chart-name{font-weight:650;letter-spacing:.1px}.hint{color:var(--muted);font-size:12px}.tools{display:flex;gap:6px;align-items:center}.tools button{padding:6px 10px}.tools .tiny{min-width:36px;font-size:17px;padding:2px 8px;line-height:28px}
+.search{position:relative;min-width:180px;flex:1;max-width:390px}.search input{width:100%;border:1px solid #344562;background:#0d1422;color:var(--text);border-radius:9px;padding:9px 12px}.search input::placeholder{color:#7d8ca5}.results{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 6px);max-height:360px;overflow:auto;background:#111b2b;border:1px solid #3b5173;border-radius:9px;box-shadow:0 12px 38px #0009}.results:empty{display:none}.result{display:block;width:100%;border:0;border-bottom:1px solid #29374e;border-radius:0;text-align:left;background:transparent;padding:9px 12px}.result strong{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.result small{display:block;color:#9daac0;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map-wrap{position:relative;overflow:hidden;background:radial-gradient(ellipse at 18% 0%,#14223980,#0e1420 70%)}#map{display:block;width:100%;height:clamp(420px,calc(100vh - 390px),800px);min-height:360px;touch-action:none;user-select:none;animation:arrive .65s ease both}.node{cursor:pointer}.node circle.main{stroke:#dbe8ff;stroke-opacity:.44;stroke-width:.7;transition:opacity .15s ease,stroke-width .15s ease}.node:hover circle.main,.node.selected circle.main{stroke:white;stroke-opacity:1;stroke-width:1.7}.node.dim circle.main{opacity:.42}.halo{fill:none;stroke-width:1.7;opacity:0}.node.selected .halo{opacity:.8;animation:pulse 2.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}.edge{stroke:#7086a8;stroke-opacity:.17;fill:none;vector-effect:non-scaling-stroke}.focus-edge{stroke:#91c0ff;stroke-opacity:.62;stroke-width:1.7;stroke-dasharray:6 7;animation:flow 22s linear infinite;fill:none;vector-effect:non-scaling-stroke}.cluster-title{fill:#c5d1e6;font-size:12.4px;font-weight:600;pointer-events:none}.cluster-sub{fill:#8c9ab4;font-size:10px;pointer-events:none}.label-title{fill:white;font-size:12px;font-weight:600;paint-order:stroke;stroke:#0a101b;stroke-width:4;stroke-linejoin:round;pointer-events:none}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:.8}50%{transform:scale(1.13);opacity:.42}}@keyframes flow{to{stroke-dashoffset:-130}}@keyframes arrive{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+.chart-footer{border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 15px;color:var(--muted);font-size:12px}.detail-panel{padding:18px;min-height:500px;max-height:780px;overflow:auto}.kicker{color:#98b3db;font-size:10px;letter-spacing:1.4px;font-weight:700;text-transform:uppercase}.detail-panel h2{font-size:20px;line-height:1.25;margin:6px 0 8px;word-break:break-word}.detail-panel h3{margin:20px 0 8px;font-size:12px;letter-spacing:.5px;color:#becde4;text-transform:uppercase}.copy{color:var(--muted);font-size:13px;margin:0 0 12px}.detail-stat{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 15px}.tag{border:1px solid #35445c;background:#192335;border-radius:7px;color:#cad9ee;padding:4px 8px;font-size:11px}.row{display:block;width:100%;text-align:left;background:#141e2e;border:1px solid #293a52;border-radius:8px;margin:5px 0;padding:9px 11px}.row strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px;font-weight:600}.row small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#9aabc4;font-size:11px;margin-top:3px}.rel{display:flex;align-items:center;gap:10px}.rel b{color:#a7c7ff;white-space:nowrap;font-size:12px;margin-left:auto}.pathline{font:11px/1.6 Consolas,monospace;color:#aebfdc;overflow-wrap:anywhere;background:#0a111d;border:1px solid #293a51;border-radius:8px;padding:10px;margin:8px 0}.notice{border-top:1px solid var(--line);margin-top:16px;padding-top:12px;color:#9baac0;font-size:12px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px}.bottom{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 0;color:#8495af;font-size:11px}.mono{font-family:Consolas,monospace}
+@media(max-width:1120px){.shell{padding:20px 20px}.layout{grid-template-columns:minmax(0,1fr) 292px}.metric{padding:10px 12px}.chart-top{align-items:flex-start}.search{max-width:none;flex-basis:100%}.detail-panel{max-height:800px}}@media(max-width:850px){.layout{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column;gap:12px}.metrics{grid-template-columns:repeat(2,1fr)}.metric{flex-direction:row}.detail-panel{max-height:none;min-height:0}.chart-name{width:100%}.search{order:2}.map-wrap{overflow:hidden}#map{min-height:300px;height:auto;aspect-ratio:1080/700}.shell{padding:16px 12px}.title{letter-spacing:-.8px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+<div class="eyebrow"><span class="led"></span> USB Recovery / Graphify 0.9.139 <span>· локально</span></div>
+<header class="top">
+<div><h1 class="title">Карта архитектуры</h1><p class="subtitle">Интерактивная карта реальных связей кода: от восстановления файлов до каталога, интерфейса и нативных движков.</p></div>
+<a class="roadmap" href="USB-Recovery-Roadmap.html">План развития&nbsp; →</a>
+</header>
+<section class="metrics" aria-label="Статистика графа">
+<div class="metric"><span class="m-label">Узлы</span><strong class="num" id="stat-n">—</strong></div>
+<div class="metric"><span class="m-label">Связи</span><strong class="num" id="stat-e">—</strong></div>
+<div class="metric"><span class="m-label">Сообщества</span><strong class="num" id="stat-c">—</strong></div>
+<div class="metric"><span class="m-label">EXTRACTED</span><strong class="num" id="stat-x">—</strong></div>
+</section>
+<div class="layout">
+<main class="panel chart-panel">
+<div class="chart-top">
+<div class="chart-name">Сообщества кода <span class="hint">· клик для деталей</span></div>
+<div class="search"><input id="search" aria-label="Поиск символа или пути" placeholder="Найти символ или файл…" autocomplete="off"><div id="results" class="results" aria-label="Результаты поиска"></div></div>
+<div class="tools" aria-label="Управление картой">
+<button class="tiny" id="minus" aria-label="Уменьшить" title="Уменьшить">−</button><button class="tiny" id="plus" aria-label="Увеличить" title="Увеличить">+</button><button id="fit">Сброс</button><button id="all" aria-pressed="false">Все связи</button>
+</div>
+</div>
+<div class="map-wrap"><svg id="map" viewBox="0 0 1080 700" role="img" aria-label="Карта  сообществ Graphify"><defs><pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".7" fill="#33405c" opacity=".65"/></pattern></defs><rect width="1080" height="700" fill="url(#grid)" id="surface"/><g id="viewport"><g id="groups"></g><g id="edges"></g><g id="focus-edges"></g><g id="nodes"></g><g id="labels"></g></g></svg></div>
+<div class="chart-footer"><span id="edge-note"></span><span id="zoom">100%</span><span>Колесо — масштаб · перетаскивание — обзор</span></div>
+</main>
+<aside class="panel detail-panel" id="detail" aria-live="polite"></aside>
+</div>
+<footer class="bottom"><span id="revision" class="mono"></span><span>Размер узла = число символов · цвет = преобладающий модуль · связи не являются профилем времени</span></footer>
+</div>
+<script id="graph-data" type="application/json">@@GRAPH_DATA@@</script>
+<script>
+"use strict";
+const D=JSON.parse(document.getElementById("graph-data").textContent), $=id=>document.getElementById(id);
+const fmt=n=>new Intl.NumberFormat("ru-RU").format(n), clusterMap=new Map(D.clusters.map(c=>[c.id,c])), groupMap=new Map(D.groups.map(g=>[g.id,g]));
+const adj=D.nodes.map(()=>[]);D.edges.forEach((e,i)=>{adj[e[0]].push(i);if(e[1]!==e[0])adj[e[1]].push(i)});
+$("stat-n").textContent=fmt(D.nodes.length);$("stat-e").textContent=fmt(D.edges.length);$("stat-c").textContent=fmt(D.clusters.length);
+$("stat-x").textContent=fmt(D.confidence.EXTRACTED||0);$("revision").textContent="COMMIT "+D.revision.slice(0,12)+" · 0 сетевых ресурсов";
+const NS="http://www.w3.org/2000/svg";
+function sv(tag,attrs,parent){const el=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>el.setAttribute(k,String(v)));if(parent)parent.appendChild(el);return el}
+function el(tag,cls,txt,parent){const a=document.createElement(tag);if(cls)a.className=cls;if(txt!==undefined)a.textContent=txt;if(parent)parent.appendChild(a);return a}
+function button(txt,cls,parent,handler){const b=el("button",cls,txt,parent);b.type="button";b.addEventListener("click",handler);return b}
+function row(parent,title,sub,handler){const b=button("", "row",parent,handler);el("strong","",title,b);el("small","",sub,b);return b}
+const root=$("map"), viewport=$("viewport"), nlayer=$("nodes"), labels=$("labels"), refs=new Map();
+let selected=null,symbol=null,allEdges=false,scale=1,tx=0,ty=0;
+D.groups.forEach(g=>{const box=sv("g",{},$("groups"));sv("rect",{x:g.x,y:g.y,width:342,height:209,rx:11,fill:"#101a2b","fill-opacity":".67",stroke:g.color,"stroke-opacity":".24"},box);
+sv("circle",{cx:g.x+13,cy:g.y+16,r:3.8,fill:g.color},box);sv("text",{x:g.x+24,y:g.y+20,class:"cluster-title"},box).textContent=g.title;
+sv("text",{x:g.x+12,y:g.y+34,class:"cluster-sub"},box).textContent=fmt(g.n)+" сообществ · "+fmt(g.symbols)+" узлов";
+});
+D.clusters.forEach(c=>{const G=groupMap.get(c.g),g=sv("g",{transform:"translate("+c.x+" "+c.y+")",class:"node",tabindex:0,role:"button","aria-label":"C"+c.id+" "+c.label},nlayer);
+sv("title",{},g).textContent="C"+c.id+" · "+c.label+" · "+fmt(c.n)+" узлов";
+sv("circle",{class:"halo",r:c.r+4,stroke:G.color},g);sv("circle",{class:"main",r:c.r,fill:G.color},g);
+g.addEventListener("click",ev=>{ev.stopPropagation();choose(c.id,null)});g.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();choose(c.id,null)}});refs.set(c.id,g)});
+function line(parent,a,b,count,klass){return sv("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:klass,"stroke-width":Math.min(3,.45+Math.log2(1+count)*.35)},parent)}
+function drawBase(){const layer=$("edges");layer.replaceChildren();const limit=allEdges?D.cross.length:Math.min(250,D.cross.length);D.cross.slice(0,limit).forEach(a=>line(layer,clusterMap.get(a[0]),clusterMap.get(a[1]),a[2],"edge"));
+$("edge-note").textContent=fmt(limit)+" / "+fmt(D.cross.length)+" межкластерных пар · "+fmt(D.cross_edges)+" фактических межкластерных связей";$("all").setAttribute("aria-pressed",String(allEdges));$("all").textContent=allEdges?"Скрыть слабые":"Все связи"}
+function applySelection(){const focus=$("focus-edges");focus.replaceChildren();labels.replaceChildren();const c=clusterMap.get(selected),neighbors=new Set(c?c.adj.map(x=>x[0]):[]);
+refs.forEach((node,id)=>{node.classList.toggle("selected",id===selected);node.classList.toggle("dim",!!c&&id!==selected&&!neighbors.has(id));});
+if(c){c.adj.forEach(a=>line(focus,c,clusterMap.get(a[0]),a[1],"focus-edge"));const t=sv("text",{x:c.x+c.r+5,y:c.y+4,class:"label-title"},labels);t.textContent="C"+c.id;}}
+function nodeLabel(i){return D.nodes[i][0]}
+function nodePath(i){const n=D.nodes[i];return n[1]?(n[1]+(n[2]?" · "+n[2]:"")):"Внешний или неразрешённый символ"}
+function choose(cid,i){selected=cid;symbol=i;applySelection();details()}
+function details(){const p=$("detail");p.replaceChildren();const c=clusterMap.get(selected);
+if(!c){el("div","kicker","Исследование",p);el("h2","","Выбери участок",p);el("p","copy","Каждая точка — сообщество Graphify. Нажми её, чтобы открыть связанные функции, происхождение и соседние модули. Поиск работает по всем узлам исходного графа.",p);
+el("h3","","Крупные сообщества",p);D.clusters.slice().sort((a,b)=>b.n-a.n).slice(0,8).forEach(x=>row(p,"C"+x.id+" · "+x.label,groupMap.get(x.g).title+" · "+fmt(x.n)+" узлов",()=>choose(x.id,null)));
+el("div","notice","Граф помогает исследовать изменения между модулями. Статус EXTRACTED/INFERRED описывает доказательность связи, а не скорость работы.",p);return}
+const G=groupMap.get(c.g);el("div","kicker",G.title,p);el("h2","","C"+c.id+" · "+c.label,p);
+const stat=el("div","detail-stat",undefined,p);el("span","tag",fmt(c.n)+" узлов",stat);el("span","tag",fmt(c.adj.length)+" соседей",stat);button("К обзору","",stat,()=>choose(null,null));
+if(symbol!==null){const n=D.nodes[symbol];el("h3","","Выбранный символ",p);el("strong","",n[0],p);el("div","pathline",nodePath(symbol),p);el("p","copy",fmt(n[5])+" рёбер в графе; тип: "+n[4],p);
+const incident=adj[symbol].slice().sort((a,b)=>(D.edges[a][3]==="EXTRACTED"?0:1)-(D.edges[b][3]==="EXTRACTED"?0:1));
+el("h3","","Реальные связи ("+fmt(incident.length)+")",p);
+incident.slice(0,25).forEach(k=>{const e=D.edges[k],other=e[0]===symbol?e[1]:e[0],direction=e[0]===symbol?"→ ":"← ";row(p,direction+nodeLabel(other),e[2]+" · "+e[3]+" · "+nodePath(other),()=>choose(D.nodes[other][3],other))});
+if(incident.length>25)el("p","copy","Показано 25 связей; полный граф доступен через Graphify CLI.",p);
+button("Вернуться к сообществу","",p,()=>choose(c.id,null));}
+else{el("h3","","Символы сообщества",p);c.members.slice(0,36).forEach(i=>row(p,nodeLabel(i),nodePath(i),()=>choose(c.id,i)));if(c.members.length>36)el("p","copy","Показано 36 из "+fmt(c.members.length)+". Найти любой символ можно строкой поиска.",p);}
+el("h3","","Связанные сообщества",p);c.adj.slice(0,10).forEach(a=>{const other=clusterMap.get(a[0]),r=row(p,"C"+other.id+" · "+other.label,groupMap.get(other.g).title+" · "+fmt(a[1])+" связей",()=>choose(other.id,null));r.title=other.label;});
+el("div","notice","Названия модулей определены по преобладающим путям внутри сообществ. Расположение узлов служит навигации, а не оценке сложности или производительности.",p);}
+let searchHits=[];function find(){const q=$("search").value.trim().toLocaleLowerCase();$("results").replaceChildren();searchHits=[];if(!q)return;
+const rank=[];D.nodes.forEach((n,i)=>{const a=n[0].toLocaleLowerCase(),b=n[1].toLocaleLowerCase();const k=a===q?0:a.startsWith(q)?1:a.includes(q)?2:b.includes(q)?3:9;if(k<9)rank.push([i,k]);});
+rank.sort((a,b)=>a[1]-b[1]||D.nodes[b[0]][5]-D.nodes[a[0]][5]);searchHits=rank.slice(0,20).map(r=>r[0]);
+if(!rank.length){el("div","copy","Нет совпадений",$("results"));return}
+searchHits.forEach(i=>{const b=row($("results"),nodeLabel(i),nodePath(i),()=>{choose(D.nodes[i][3],i);$("results").replaceChildren();$("search").value=nodeLabel(i)});b.classList.add("result")});}
+$("search").addEventListener("input",find);$("search").addEventListener("keydown",e=>{if(e.key==="Enter"&&searchHits.length){const i=searchHits[0];choose(D.nodes[i][3],i);$("results").replaceChildren();$("search").value=nodeLabel(i)}else if(e.key==="Escape")$("results").replaceChildren()});
+document.addEventListener("click",e=>{if(!e.target.closest(".search"))$("results").replaceChildren()});
+function transform(){viewport.setAttribute("transform","translate("+tx+" "+ty+") scale("+scale+")");$("zoom").textContent=Math.round(scale*100)+"%"}
+function zoom(f,cx=540,cy=350){const old=scale;scale=Math.max(.65,Math.min(4.5,scale*f));tx=cx-(cx-tx)*scale/old;ty=cy-(cy-ty)*scale/old;transform()}
+$("plus").addEventListener("click",()=>zoom(1.23));$("minus").addEventListener("click",()=>zoom(1/1.23));$("fit").addEventListener("click",()=>{scale=1;tx=0;ty=0;$("search").value="";$("results").replaceChildren();searchHits=[];transform();choose(null,null)});
+$("all").addEventListener("click",()=>{allEdges=!allEdges;drawBase()});
+function point(e){const p=root.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(root.getScreenCTM().inverse())}
+root.addEventListener("wheel",e=>{e.preventDefault();const p=point(e);zoom(e.deltaY<0?1.13:1/1.13,p.x,p.y)},{passive:false});
+let drag=null;root.addEventListener("pointerdown",e=>{if(e.target.closest(".node"))return;const p=point(e);drag={id:e.pointerId,x:p.x,y:p.y};root.setPointerCapture(e.pointerId)});
+root.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;const p=point(e);tx+=p.x-drag.x;ty+=p.y-drag.y;drag.x=p.x;drag.y=p.y;transform()});
+["pointerup","pointercancel"].forEach(t=>root.addEventListener(t,()=>drag=null));
+drawBase();details();transform();
+</script>
+</body>
+</html>
