@@ -1,34 +1,52 @@
+<div align="center">
+
 # USB Recovery
 
-[English](README.md) · [Русский](README.ru.md)
+**Open-source file recovery for Windows.**<br>
+Recover from drives and disk images, inspect surviving local Telegram data, and verify what was recovered.
 
-Recover files from USB drives and disk images on Windows x64, and search surviving local Telegram data.
+[Download Windows x64](https://github.com/fl1nky/usb-recovery/releases/latest/download/USB-Recovery-Windows-x64.zip) · [Releases](https://github.com/fl1nky/usb-recovery/releases) · [Русский](README.ru.md)
 
-**[Download the latest Windows x64 ZIP](https://github.com/fl1nky/usb-recovery/releases/latest/download/USB-Recovery-Windows-x64.zip)**
+Windows x64 · Portable ZIP · Public beta · AGPL-3.0
 
-Extract the whole ZIP and run `USB-Recovery.exe`. Keep its folders together. No separate Python installation is required.
+</div>
 
-The steps below use the Russian button labels shown in the recovery panels.
+---
 
-## Recover files from a USB drive
+## What USB Recovery does
 
-1. Stop writing to the drive after deleting a file.
-2. Open **Drives & Images / «Флешки и образы»**, select the drive and use **«Папка…»** to choose a folder on a **different physical disk**.
-3. Select **«Фотографии»** for photos, then click **«Начать восстановление»**. The program first creates an image of the USB drive and searches that copy.
-4. Open **«Все файлы и экспорт»**, preview and select the files, then click **«Копировать отмеченные»**. Export to a different physical disk too.
+| Recovery workflow | Description |
+| --- | --- |
+| Disk imaging and scanning | Work from a copy of the drive wherever possible; inspect disk images and search surviving file data. |
+| File recovery | Filesystem-based recovery and signature scanning, including supported photo, video, document and archive formats. |
+| Media inspection | Preview recovered candidates and export selected files to a separate destination. |
+| Local Telegram analysis | Search supported, already accessible local databases, backups or exported files. Not cloud or phone unlocking. |
+| Evidence and reports | Record source and integrity information where supported; distinguish partial candidates, readable files and hash-verified originals. |
 
-## Search local Telegram data
+Support varies by format and version. Metadata recognition does not mean every deleted file can be recovered.
 
-1. Open **Telegram** and click **«Анализировать»**. For your own export, phone copy or dump, choose **«Источник…»** first.
-2. Enter keywords and click **«Найти»**. Enable **Regex** for a pattern such as `recipe|пирожк.*`.
-3. Check each match's category and source. **«Полный текст»** opens the complete available text.
+## Get started
 
-Recovery depends on the surviving bytes and supported format. A text fragment may have an unknown author, date or chat. An empty result describes the selected source and search settings.
+1. Download the [latest portable ZIP](https://github.com/fl1nky/usb-recovery/releases/latest/download/USB-Recovery-Windows-x64.zip).
+2. Extract **the entire archive**, then launch `USB-Recovery.exe`. No separate Python installation is needed for the packaged release.
+3. Go to **Drives & Images / «Флешки и образы»**. Select a disk or image and choose an output folder on a **different physical disk**.
+4. Choose a recovery mode, start the scan, preview the results and export the selected files.
 
-The product is a public beta. Validation uses controlled files and images. Real USB drives and Android/iPhone devices still need separate testing.
+> **Important:** Stop writing to a drive before attempting recovery. Never export recovered files to the source device. Overwritten data may be unrecoverable; a preview is not proof of an intact original.
 
-[Step-by-step guide](docs/guides/quick-start.md) · [Recovery methods](docs/guides/recovery.md) · [Telegram coverage](docs/guides/media-and-telegram.md) · [Storage formats](docs/guides/storage.md)
+## Development
 
-[Build and tests](docs/development/build.md) · [AGPLv3 license](LICENSE)
+The project is under active development. The downloadable release and the development branch are distinct; new branch changes are not automatically included in the ZIP.
 
-[E01/Ex01 and ddrescue](docs/guides/forensic-images.md)
+- [Development branch](https://github.com/fl1nky/usb-recovery/tree/feat/dot-native-performance-20261229)
+- [Changelog](https://github.com/fl1nky/usb-recovery/blob/feat/dot-native-performance-20261229/CHANGELOG.md)
+- [Competitive roadmap and evaluation](https://github.com/fl1nky/usb-recovery/blob/feat/dot-native-performance-20261229/docs/development/competitive-deep-research-ru.md)
+- [Graphify: local code map for developers](https://github.com/fl1nky/usb-recovery/blob/feat/dot-native-performance-20261229/docs/development/graphify.md)
+
+**Validation:** controlled and synthetic recovery fixtures, byte hashes, regression tests and scoped performance measurements. Real-device coverage and independent comparisons are still being expanded. No claim of universal recovery, superiority over all competitors or certified forensic compliance is made.
+
+## Documentation
+
+[Quick start](docs/guides/quick-start.md) · [Recovery methods](docs/guides/recovery.md) · [Media and Telegram](docs/guides/media-and-telegram.md) · [Storage formats](docs/guides/storage.md) · [Forensic images](docs/guides/forensic-images.md)
+
+[Build and tests](docs/development/build.md) · [Contributing](CONTRIBUTING.md) · [AGPL-3.0 license](LICENSE)
