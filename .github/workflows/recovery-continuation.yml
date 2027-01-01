@@ -91,6 +91,10 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw 'Archive resource regressions failed' }
               python tests/TelegramAutoTests.py TelegramAutoTests.test_copy_budget_counts_each_working_layout_once
               if ($LASTEXITCODE -ne 0) { throw 'Telegram copy budget regression failed' }
+              python -B scripts/update-roadmap-data.py --validate
+              if ($LASTEXITCODE -ne 0) { throw 'Tracked roadmap JSON is invalid' }
+              python -B tests/RoadmapDataValidationTests.py
+              if ($LASTEXITCODE -ne 0) { throw 'Roadmap schema validation failed' }
               python -B tests/GraphifySnapshotTests.py
               if ($LASTEXITCODE -ne 0) { throw 'Graphify snapshot boundaries failed' }
               python -B tests/GraphifyVisualTests.py

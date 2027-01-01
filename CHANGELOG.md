@@ -1,10 +1,21 @@
 # История изменений
 
-> В разработке · 1 января 2027 года. Изменения в тестовой ветке, не релиз.
+## В разработке · 1 января 2027
+
+Изменения ниже есть в тестовой ветке, но не вошли в [опубликованный релиз](https://github.com/fl1nky/usb-recovery/releases/latest).
+
+### Новое
+
+Прототип читает JSON-каталог по одной записи и проверяет его привязку к образу и настройкам. Найденные записи предварительные до проверки всего документа. Основная программа пока не использует этот модуль: он не сохраняет результат и не возобновляет прерванный импорт.
+
+### Оптимизация
+
+На синтетическом каталоге из **10 000 строк** в середине чтения после сборки мусора в управляемой памяти оставалось **12,02 МБ** у прежнего загрузчика и **30,5 КБ** у прототипа. Это не пик памяти приложения и не оценка ускорения: прежний загрузчик дополнительно проверяет пути к файлам. [Условия замера и тесты](docs/development/wave12-catalog-stream-import.md).
+
+<details>
+<summary>Предыдущие изменения тестовой ветки: возможности, оптимизация и исправления</summary>
 
 ## Новые возможности
-
-- Экспериментальный потоковый импорт JSON: точные байтовые границы, строгая схема и привязка каталога к источнику, настройкам и evidence; результаты не публикуются до завершения проверки. [Проверки Wave 12](docs/development/wave12-catalog-stream-import.md).
 
 - Типизированный дисковый каталог: все 26 полей метаданных, карты происхождения и ссылки на кандидатов сохраняются с проверкой структуры и привязки SHA-256. Возобновляемый импорт спроектирован; основной каталог пока не заменён.
 - Дальнейшее разделение каталога: сводка, фильтры, дерево папок и выбор метаданных теперь доступны через отдельный провайдер.
@@ -29,7 +40,6 @@
 
 | Что ускорено | Измеренный эффект |
 |---|---:|
-| Прототип потокового JSON (10 тыс. строк) | удержанная managed-куча на середине: 12,02 МБ → 30,5 КБ; не полный импорт, legacy дополнительно проверяет пути |
 | Поиск сигнатур, Rust | до **6,65×** быстрее на разреженном синтетическом образе |
 | Этап восстановления JPEG | **4,22×** быстрее (578 → 137 мс) |
 | Дополнительные аллокации PNG CRC | **−97%** |
@@ -63,3 +73,5 @@
 Автоматические проверки и тестовые отчёты: [нативное ядро](docs/development/native-performance-evaluation.md), [JPEG](docs/development/rust-jpeg-entropy.md), [восстановление и память](docs/development/wave4-recovery-validation.md), [независимая проверка](docs/development/wave5-recovery-validation.md). [Перелистывание каталога](docs/development/wave6-optimization.md) · [Фильтрация крупного каталога](docs/development/wave7-catalog-filtering.md) · [Модуль сводки и дерева](docs/development/wave10-catalog-browse-module.md) · [Типизированные метаданные](docs/development/wave11-catalog-metadata-adapter.md) · [Проект импорта](docs/development/wave11-catalog-resume-design.md) · [Дисковое хранилище](docs/development/wave10-catalog-row-store.md) · [Независимые тесты дискового хранилища](docs/development/wave10-catalog-store-holdout.md) · [Модуль каталога](docs/development/wave9-catalog-query-module.md) · [Фабрика образов](docs/development/wave9-image-factory.md) · [Ранний просмотр](docs/development/wave8-early-preview.md) · [Adam7](docs/development/wave8-adam7-ru.md) · [HFS+](docs/development/wave8-hfs-extents.md) · [Проверка pending](docs/development/wave8-pending-replay.md) · [Повторное чтение образов](docs/development/wave7-resilient-capture.md) · [Экспорт структуры папок](docs/development/wave7-folder-namespace.md) · [Глубокое сравнение конкурентов](docs/development/competitive-deep-research-ru.md) · [Независимый JPEG-тест](docs/development/wave6-jpeg-holdout.md) · [Локальные данные iPhone](docs/development/telegram-ios-backup-inventory.md) · [План развития](docs/development/competitive-recovery-roadmap.md).
 
 Полное сравнение с конкурентами на одинаковых независимых образах, проверка реальных устройств и продолжение PhotoRec с точного внутреннего курсора ещё впереди.
+
+</details>

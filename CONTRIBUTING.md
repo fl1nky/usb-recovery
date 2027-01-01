@@ -1,5 +1,7 @@
 # Contributing to USB Recovery
 
+**Для нового агента:** начните с [AGENTS.md](AGENTS.md) (рабочая копия, безопасность, владение файлами, тесты), затем возьмите один ID из [плана](docs/development/roadmap-progress-ru.json). [Памятка координатора](docs/development/agent-runbook-ru.md) содержит шаблон задания и отчёта. Команды для Windows и карта кода приведены ниже.
+
 Build the Windows application from the repository root using PowerShell and the .NET Framework 4.8 compiler.
 
 ```powershell

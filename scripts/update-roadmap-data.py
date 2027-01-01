@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sync the verified local roadmap data into the known generated HTML; no network."""
+"""Validate tracked roadmap data or synchronize it into the known local HTML; no network."""
 from __future__ import annotations
 
 import argparse
@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -153,12 +154,33 @@ def target_path():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="validate that local roadmap embeds the exact public JSON; do not write")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--validate", action="store_true", help="validate only the tracked JSON; no local HTML or prior snapshot needed; no writes")
+    modes.add_argument("--summary", action="store_true", help="validate the tracked JSON and print all gate IDs, states and remaining hours (UTF-8); no writes")
+    modes.add_argument("--check", action="store_true", help="compare tracked JSON with the existing local HTML and check their transition; no writes")
     args = parser.parse_args()
-    source = regular(DATA, MAX_JSON)
     require(DATA.resolve() == DATA, "Progress JSON is redirected")
+    source = regular(DATA, MAX_JSON)
     data = decode(source.decode("utf-8"))
-    validate(data)
+    by_id, _ = validate(data)
+    if args.validate or args.summary:
+        gates = [gate for _, gate in by_id.values()]
+        counts = {status: sum(gate["status"] == status for gate in gates) for status in ("done", "partial", "todo")}
+        low, high = (sum(gate["hours"][i] for gate in gates) for i in (0, 1))
+        if args.summary:
+            # Use a stable encoding for redirection as well as native Windows terminals.
+            sys.stdout.reconfigure(encoding="utf-8")
+        print(f"PASS: tracked JSON only; {len(gates)} gates: {counts['done']} done, {counts['partial']} partial, "
+              f"{counts['todo']} todo; remaining estimate {low}-{high} person-hours. "
+              "No previous revision, HTML or evidence artifacts compared.")
+        if args.summary:
+            print(f"{data['updated']} | {data['revision']}")
+            for pillar in data["pillars"]:
+                print(f"\n{pillar['id']} | {pillar['title']}")
+                for gate in pillar["gates"]:
+                    low, high = gate["hours"]
+                    print(f"  {gate['id']} | {gate['status']} | {low}-{high} ч | {gate['title']}")
+        return
     target = target_path()
     original = regular(target, MAX_HTML)
     text = original.decode("utf-8")
