@@ -42,7 +42,7 @@ The project is under active development. The downloadable release and the develo
 - [Changelog](https://github.com/fl1nky/usb-recovery/blob/feat/dot-native-performance-20261229/CHANGELOG.md)
 - [Competitive roadmap and evaluation](https://github.com/fl1nky/usb-recovery/blob/feat/dot-native-performance-20261229/docs/development/competitive-deep-research-ru.md)
 - [Roadmap: status, evidence and estimates](docs/development/roadmap-progress-ru.md) (Russian)
-- [Agent instructions](AGENTS.md) · [Agent runbook](docs/development/agent-runbook-ru.md) (Russian)
+- [Agent instructions](AGENTS.md) · [Agent runbook](docs/development/agent-runbook-ru.md) · [Actionable work queue](docs/development/work-queue-ru.md) (Russian)
 - [Graphify: local code map for developers](https://github.com/fl1nky/usb-recovery/blob/feat/dot-native-performance-20261229/docs/development/graphify.md)
 
 **Validation:** controlled and synthetic recovery fixtures, byte hashes, regression tests and scoped performance measurements. Real-device coverage and independent comparisons are still being expanded. No claim of universal recovery, superiority over all competitors or certified forensic compliance is made.

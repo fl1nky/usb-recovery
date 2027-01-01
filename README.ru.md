@@ -42,7 +42,7 @@ Windows x64 · Portable ZIP · Публичная бета · AGPL-3.0
 - [История изменений](https://github.com/fl1nky/usb-recovery/blob/feat/dot-native-performance-20261229/CHANGELOG.md)
 - [Конкурентный аудит и план развития](https://github.com/fl1nky/usb-recovery/blob/feat/dot-native-performance-20261229/docs/development/competitive-deep-research-ru.md)
 - [Роадмап: статусы, доказательства и плановые часы](docs/development/roadmap-progress-ru.md)
-- [Запуск агентов: правила](AGENTS.md) · [Распределение задач и отчёт](docs/development/agent-runbook-ru.md)
+- [Запуск агентов: правила](AGENTS.md) · [Распределение задач и отчёт](docs/development/agent-runbook-ru.md) · [Очередь разработки по пунктам](docs/development/work-queue-ru.md)
 - [Graphify: локальная карта кода для разработчиков](https://github.com/fl1nky/usb-recovery/blob/feat/dot-native-performance-20261229/docs/development/graphify.md)
 
 **Проверки:** контрольные и синтетические образы, SHA-256, регрессионные тесты и отдельные измерения производительности. Покрытие реальных устройств и независимые сравнения расширяются. Мы не обещаем восстановление любых данных, превосходство над всеми конкурентами или соответствие сертифицированной судебной экспертизе.
