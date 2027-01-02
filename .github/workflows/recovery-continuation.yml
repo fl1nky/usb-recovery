@@ -78,6 +78,9 @@ jobs:
               ./tests/CatalogSegmentManifestHoldoutTests.ps1
               ./tests/CatalogSegmentBatchTests.ps1
               ./tests/CatalogSegmentPipelineHoldoutTests.ps1
+              ./tests/CatalogSegmentStagingTests.ps1
+              ./tests/CatalogSegmentStagingCrashTests.ps1
+              ./tests/CatalogSegmentStagingBudgetTests.ps1
               ./tests/run_test.ps1 CatalogDiskStoreHoldoutTests
               foreach ($readerTest in 'E01ImageReaderTests','VhdImageReaderTests','VhdxImageReaderTests','VmdkImageReaderTests','Aff4ImageReaderTests','Qcow2ImageReaderTests') { ./tests/run_test.ps1 $readerTest }
               ./tests/run_test.ps1 FolderNamespaceExportTests
